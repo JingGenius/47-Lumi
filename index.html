@@ -358,11 +358,13 @@
         <div class="inline-flex p-1 rounded-full bg-sand-100 border border-line text-sm" role="tablist">
           <button data-tab="snack" class="tab px-4 py-1.5 rounded-full transition-colors duration-300">零食</button>
           <button data-tab="toy"   class="tab px-4 py-1.5 rounded-full transition-colors duration-300">玩具</button>
+          <button id="seasonTab" data-tab="" class="tab px-4 py-1.5 rounded-full transition-colors duration-300" hidden></button>
         </div>
         <span class="inline-flex items-center gap-1 text-sm text-soft">
           <span class="bone-icon w-5 h-5"></span><b class="points text-ink font-semibold">0</b>
         </span>
       </div>
+      <p id="seasonNote" class="text-xs text-soft/80 text-center" hidden></p>
       <div id="shopGrid" class="grid grid-cols-3 gap-3"></div>
       <p id="bagSummary" class="text-xs text-soft/80 text-center"></p>
     </div>
@@ -419,10 +421,36 @@
     const star = (x, y, s, cls) =>
       `<path class="sparkle ${cls}" fill="${C.star}" d="M${x},${y - s} Q${x},${y} ${x + s},${y} Q${x},${y} ${x},${y + s} Q${x},${y} ${x - s},${y} Q${x},${y} ${x},${y - s} Z"/>`;
 
+    // ---------- 节日配饰：红围巾、麋鹿角 ----------
+    const SC = { main: '#D9776A', dark: '#BC5D52', light: '#F6DCD3' };
+    // 围巾：(x1,y1)→(x2,y2) 是脖子的一圈，tail=true 时在前面垂下两条围巾尾巴
+    function scarf(x1, y1, x2, y2, tail = true) {
+      const tx = x2 - (x2 - x1) * 0.22, ty = y2 - (y2 - y1) * 0.22 + 2;
+      const end = (d) => `<path d="${d}" fill="none" stroke="${SC.dark}" stroke-width="9" stroke-linecap="round"/>` +
+                         `<path d="${d}" fill="none" stroke="${SC.main}" stroke-width="6.4" stroke-linecap="round"/>`;
+      const tails = tail
+        ? end(`M${tx},${ty} Q${tx + 5},${ty + 9} ${tx + 2},${ty + 17}`) + end(`M${tx - 1},${ty} Q${tx - 6},${ty + 7} ${tx - 5},${ty + 13}`) +
+          `<path d="M${tx},${ty + 20} v3 M${tx + 3},${ty + 20} v3 M${tx - 7},${ty + 16} v3 M${tx - 4},${ty + 16} v3" stroke="${SC.dark}" stroke-width="1.2" stroke-linecap="round"/>`
+        : '';
+      return `<g>${tails}
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${SC.dark}" stroke-width="12.5" stroke-linecap="round"/>
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${SC.main}" stroke-width="9.6" stroke-linecap="round"/>
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${SC.light}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>
+        ${tail ? `<circle cx="${tx}" cy="${ty}" r="4.4" fill="${SC.main}" stroke="${SC.dark}" stroke-width="1.4"/>` : ''}</g>`;
+    }
+    // 麋鹿角（侧面，按通用头的位置画；画在头之前，根部被头挡住）
+    function antlers() {
+      const d = 'M174,57 C173,47 170,41 165,35 M172,46 Q177,42 179,36 M168,40 Q166,34 168,29';
+      const one = (dx, fill, out) => `<g transform="translate(${dx},1)">
+        <path d="${d}" fill="none" stroke="${out}" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="${d}" fill="none" stroke="${fill}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+      return one(-9, '#DDBF9F', '#C2A07E') + one(0, '#C99D74', '#A87E5A');
+    }
+
     // 通用的头（以趴着抬头的位置为基准，其他姿势用 transform 摆放）
     const HEAD = 'M152,70 C152,56 164,50 176,51 C184,52 188,56 192,60 C198,61 205,63 207,67 C209,72 208,79 203,81 C196,84 186,84 178,84 C168,85 158,82 154,78 C152,76 152,73 152,70 Z';
     const EAR = 'M160,56 C168,52 176,54 178,60 C180,70 174,82 166,86 C160,88 156,82 156,74 C156,66 156,60 160,56 Z';
-    function dogHead({ eye = 'open', mouth = 'smile', ear = true } = {}) {
+    function dogHead({ eye = 'open', mouth = 'smile', ear = true, horns = false } = {}) {
       const eyes = {
         open:   `<circle cx="186" cy="63" r="3" fill="${C.eye}"/><circle cx="187" cy="62" r="1" fill="#fff"/>`,
         happy:  `<path d="M182,64 Q186,59.5 190,64" fill="none" stroke="${C.eye}" stroke-width="1.9" stroke-linecap="round"/>`,
@@ -433,13 +461,13 @@
         open:  `<path d="M204,76 Q199,90 188,80 Z" fill="${C.mouth}"/><path d="M193,81 Q193,89 197.5,87.5 Q200,84 198.5,80.5 Z" fill="${C.tongue}"/>`,
         none:  ''
       }[mouth];
-      return furPath(HEAD) +
+      return (horns ? antlers() : '') + furPath(HEAD) +
         (ear ? `<path d="${EAR}" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>` : '') +
         eyes + `<ellipse cx="205.5" cy="67" rx="4.6" ry="3.7" fill="${C.nose}"/>` + mouths;
     }
 
     // 姿势一：蜷在窝里睡觉（参考第一张照片）
-    const POSE_SLEEP = () => `
+    const POSE_SLEEP = (w = {}) => `
       ${tailPath('M68,124 C50,126 46,140 62,146 C72,149 84,147 94,144')}
       <g class="breath">
         ${furPath('M64,120 C60,100 84,88 114,88 C140,88 158,96 164,110 C168,124 150,136 116,137 C86,138 68,132 64,120 Z')}
@@ -448,6 +476,8 @@
       </g>
       ${limb(146, 125, 190, 133, 8)}
       ${limb(150, 131, 186, 141, 8, C.furShade)}
+      ${w.scarf ? scarf(147, 98, 150, 123, false) : ''}
+      ${w.antlers ? `<g transform="translate(-2,37)">${antlers()}</g>` : ''}
       ${furPath('M150,108 C149,94 160,86 174,87 C183,88 188,92 192,96 C199,97 206,100 209,104 C212,109 211,117 206,120 C199,124 188,124 180,124 C170,125 160,122 155,118 C152,115 150,112 150,108 Z')}
       <path d="M158,92 C166,88 174,90 176,96 C178,106 172,117 164,120 C158,122 154,116 154,108 C154,100 155,95 158,92 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>
       <path d="M182,101 Q187,105 193,101" fill="none" stroke="${C.eye}" stroke-width="1.8" stroke-linecap="round"/>
@@ -464,22 +494,25 @@
       ${limb(96, 134, 122, 139, 8)}`;
 
     // 姿势二：醒了，趴在窝里抬头摇尾巴
-    const POSE_AWAKE = () => `
+    const POSE_AWAKE = (w = {}) => `
       <g class="tail slow">${tailPath('M48,84 C44,96 50,110 66,116')}</g>
       ${furPath('M134,118 C132,98 140,82 152,68 L184,76 C176,96 170,112 164,124 Z')}
       ${LYING_BODY}
       ${limb(150, 126, 196, 129, 8)}
       ${limb(154, 132, 192, 139, 8, C.furShade)}
-      <g class="head-tilt">${dogHead({ eye: 'open', mouth: 'smile' })}</g>`;
+      ${w.scarf ? scarf(146, 87, 176, 95) : ''}
+      <g class="head-tilt">${dogHead({ eye: 'open', mouth: 'smile', horns: w.antlers })}</g>`;
 
     // 姿势三：今天的小事都完成，开心地坐起来
-    const POSE_HAPPY = () => `
+    const POSE_HAPPY = (w = {}) => `
       <g class="tail fast">${tailPath('M52,104 C50,116 58,128 74,132')}</g>
       ${furPath('M70,134 C64,112 78,92 100,86 C116,82 132,70 142,54 L172,58 C164,90 154,118 144,136 Z')}
       ${furPath('M70,132 C66,112 80,102 96,106 C110,110 112,128 104,138 C96,146 74,146 70,132 Z')}
       ${limb(100, 140, 124, 143, 8)}
       ${limb(136, 114, 134, 142, 9, C.furShade)}
       ${limb(148, 112, 148, 143, 9)}
+      ${w.scarf ? scarf(135, 69, 168, 73) : ''}
+      ${w.antlers ? `<g transform="translate(-10,-19)">${antlers()}</g>` : ''}
       ${furPath('M142,52 C142,38 154,31 166,32 C174,33 178,37 182,41 C188,42 195,44 197,48 C199,53 198,60 193,62 C186,65 176,65 168,65 C158,66 148,63 144,59 C142,57 142,55 142,52 Z')}
       <path d="M150,37 C158,33 166,35 168,41 C170,51 164,62 156,65 C150,67 146,61 146,53 C146,45 147,40 150,37 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>
       <path d="M173,43 Q177,38.5 181,43" fill="none" stroke="${C.eye}" stroke-width="1.9" stroke-linecap="round"/>
@@ -492,7 +525,7 @@
       ${star(222, 88, 5, 's4')}`;
 
     // 姿势四：伸懒腰（屁股翘高、前爪往前伸）
-    const POSE_STRETCH = () => `
+    const POSE_STRETCH = (w = {}) => `
       <g class="tail slow">${tailPath('M60,48 C54,58 56,70 64,80')}</g>
       ${limb(76, 100, 74, 142, 9, C.furShade)}
       ${limb(88, 102, 90, 142, 9)}
@@ -500,10 +533,11 @@
       ${furPath('M62,90 C62,78 74,72 84,76 C94,80 96,94 90,102 C84,108 66,104 62,90 Z')}
       ${limb(146, 134, 210, 138, 8, C.furShade)}
       ${limb(150, 130, 214, 132, 8)}
-      <g transform="translate(0,44)">${dogHead({ eye: 'happy', mouth: 'open' })}</g>`;
+      ${w.scarf ? scarf(151, 104, 153, 128, false) : ''}
+      <g transform="translate(0,44)">${dogHead({ eye: 'happy', mouth: 'open', horns: w.antlers })}</g>`;
 
-    // 姿势五：翻肚皮打滚
-    const POSE_ROLL = () => `
+    // 姿势五：翻肚皮打滚（打滚时麋鹿角先摘一下，免得戳到窝）
+    const POSE_ROLL = (w = {}) => `
       <g class="rock">
         <g class="tail slow tr">${tailPath('M62,120 C48,122 42,132 48,140')}</g>
         <g class="paddle">${limb(80, 102, 74, 84, 8)}${limb(74, 84, 82, 76, 8)}<circle cx="83" cy="75" r="2.3" fill="${C.pad}"/></g>
@@ -513,11 +547,12 @@
         ${furPath('M62,118 C62,102 86,96 116,96 C146,96 162,104 164,118 C166,132 146,138 114,138 C84,138 62,134 62,118 Z')}
         <ellipse cx="112" cy="104" rx="36" ry="6" fill="${C.belly}"/>
         <path d="M172,126 C180,124 188,128 188,135 C188,142 180,147 173,145 C167,143 166,130 172,126 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>
+        ${w.scarf ? scarf(161, 104, 163, 134, false) : ''}
         <g transform="matrix(1,0,0,-1,6,186)">${dogHead({ eye: 'happy', mouth: 'none', ear: false })}</g>
       </g>`;
 
     // 姿势六：埋头吃碗里的零食
-    const POSE_EAT = () => `
+    const POSE_EAT = (w = {}) => `
       <g class="tail fast">${tailPath('M48,84 C44,96 50,110 66,116')}</g>
       ${furPath('M134,118 C134,104 142,94 156,90 L178,98 C172,108 168,116 164,124 Z')}
       ${LYING_BODY}
@@ -525,12 +560,13 @@
       ${limb(154, 132, 178, 138, 8, C.furShade)}
       <ellipse cx="200" cy="122" rx="19" ry="5.5" fill="${C.bowl}" stroke="${C.bowlOut}" stroke-width="1.4"/>
       <ellipse cx="200" cy="122.5" rx="14.5" ry="3.6" fill="${C.kibble}"/>
-      <g class="munch"><g transform="translate(0,40) rotate(28 160 70)">${dogHead({ eye: 'closed', mouth: 'none' })}</g></g>
+      ${w.scarf ? scarf(141, 103, 162, 108, false) : ''}
+      <g class="munch"><g transform="translate(0,40) rotate(28 160 70)">${dogHead({ eye: 'closed', mouth: 'none', horns: w.antlers })}</g></g>
       <path d="M181,122 C181,128 183,136 186,138 C192,141 208,141 214,138 C217,136 219,128 219,122 C217,126 209,128 200,128 C191,128 183,126 181,122 Z"
             fill="${C.bowl}" stroke="${C.bowlOut}" stroke-width="1.4" stroke-linejoin="round"/>`;
 
     // 姿势七：站起来想玩（有网球就叼着网球）
-    const POSE_STAND = (hasBall) => `
+    const POSE_STAND = (hasBall, w = {}) => `
       <g class="tail fast">${tailPath('M58,66 C54,76 58,86 70,90')}</g>
       ${limb(82, 100, 80, 140, 9, C.furShade)}
       ${limb(146, 100, 144, 140, 9, C.furShade)}
@@ -539,13 +575,14 @@
       ${limb(156, 98, 158, 141, 9)}
       ${furPath('M70,92 C68,78 84,72 104,72 C130,72 150,74 160,82 C168,90 162,104 148,106 C124,110 96,108 80,104 C72,102 70,98 70,92 Z')}
       ${furPath('M68,94 C66,80 80,74 92,80 C102,86 100,102 92,108 C84,112 70,108 68,94 Z')}
+      ${w.scarf ? scarf(149, 73, 176, 77) : ''}
       <g class="head-tilt"><g transform="translate(-4,-12)">
-        ${dogHead({ eye: 'open', mouth: hasBall ? 'none' : 'open' })}
+        ${dogHead({ eye: 'open', mouth: hasBall ? 'none' : 'open', horns: w.antlers })}
         ${hasBall ? `<g transform="translate(187,66) scale(.46)">${ICONS.ball}</g>` : ''}
       </g></g>`;
 
     // 欢迎页用：Lumi 正面坐着看你（参考第二张照片的脸）
-    function lumiFront() {
+    function lumiFront(w = {}) {
       const legL = 'M80,146 C80,140 94,140 94,146 L94,184 C94,190 80,190 80,184 Z';
       const legR = 'M106,146 C106,140 120,140 120,146 L120,184 C120,190 106,190 106,184 Z';
       return `
@@ -560,7 +597,19 @@
         <ellipse cx="87" cy="189" rx="10.5" ry="6" fill="${C.fur}" stroke="${C.out}" stroke-width="1.6"/>
         <ellipse cx="113" cy="189" rx="10.5" ry="6" fill="${C.fur}" stroke="${C.out}" stroke-width="1.6"/>
         <path d="M84,186 v4 M90,186 v4 M110,186 v4 M116,186 v4" stroke="${C.out}" stroke-width="1.3" stroke-linecap="round"/>
+        ${w.scarf ? `<g>
+          <path d="M114,120 Q121,132 119,146 M107,121 Q103,131 105,141" fill="none" stroke="${SC.dark}" stroke-width="10" stroke-linecap="round"/>
+          <path d="M114,120 Q121,132 119,146 M107,121 Q103,131 105,141" fill="none" stroke="${SC.main}" stroke-width="7.4" stroke-linecap="round"/>
+          <path d="M116,150 v3 M120,150 v3 M103,145 v3 M107,145 v3" stroke="${SC.dark}" stroke-width="1.3" stroke-linecap="round"/>
+          <path d="M70,108 Q100,128 130,108" fill="none" stroke="${SC.dark}" stroke-width="15" stroke-linecap="round"/>
+          <path d="M70,108 Q100,128 130,108" fill="none" stroke="${SC.main}" stroke-width="12" stroke-linecap="round"/>
+          <path d="M70,108 Q100,128 130,108" fill="none" stroke="${SC.light}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 5"/>
+          <circle cx="111" cy="120" r="5.5" fill="${SC.main}" stroke="${SC.dark}" stroke-width="1.5"/></g>` : ''}
         <g class="ftilt">
+          ${w.antlers ? ['M88,41 C84,30 78,22 70,16 M82,30 Q85,22 83,14 M76,23 Q70,23 63,20',
+                         'M112,41 C116,30 122,22 130,16 M118,30 Q115,22 117,14 M124,23 Q130,23 137,20']
+              .map((d) => `<path d="${d}" fill="none" stroke="#A87E5A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
+                          `<path d="${d}" fill="none" stroke="#C99D74" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>`).join('') : ''}
           ${furPath('M60,76 C60,48 78,34 100,34 C122,34 140,48 140,76 C140,98 126,114 100,116 C74,114 60,98 60,76 Z')}
           <ellipse cx="84" cy="63" rx="9" ry="4" fill="${C.ear}" opacity=".22"/>
           <ellipse cx="116" cy="63" rx="9" ry="4" fill="${C.ear}" opacity=".22"/>
@@ -628,6 +677,27 @@
                <circle cx="16.8" cy="13.5" r="1.1" fill="#3A2A25"/><circle cx="23.2" cy="13.5" r="1.1" fill="#3A2A25"/>
                <ellipse cx="20" cy="16.9" rx="1.3" ry=".9" fill="#55393A"/>
                <ellipse cx="20" cy="30" rx="5" ry="4.5" fill="#F1DEC6"/>`,
+      // ---- 节日限定 ----
+      xtree:  `<rect x="18" y="31" width="4" height="6" rx="1.2" fill="#B89270"/>
+               <path d="M20,7 L30,19 L25.5,19 L33,30 L7,30 L14.5,19 L10,19 Z" fill="#A9C49A" stroke="#8AA87C" stroke-width="1.5" stroke-linejoin="round"/>
+               <circle class="sparkle" cx="15.5" cy="26" r="1.7" fill="#F3CDB4"/><circle class="sparkle s2" cx="24.5" cy="25.5" r="1.7" fill="#F2D57E"/>
+               <circle class="sparkle s3" cx="20" cy="16.5" r="1.5" fill="#C9D8DF"/><circle class="sparkle s4" cx="21" cy="28" r="1.5" fill="#D9776A"/>
+               <path d="M20,1.5 L21.4,4.6 L24.6,5 L22.2,7.2 L22.9,10.4 L20,8.8 L17.1,10.4 L17.8,7.2 L15.4,5 L18.6,4.6 Z" fill="#F2CF73" stroke="#DDB458" stroke-width=".8" stroke-linejoin="round"/>`,
+      scarf:  `<path d="M24,19 Q29,27 26,35 M19,20 Q16,26 17,32" fill="none" stroke="#BC5D52" stroke-width="8.4" stroke-linecap="round"/>
+               <path d="M24,19 Q29,27 26,35 M19,20 Q16,26 17,32" fill="none" stroke="#D9776A" stroke-width="5.8" stroke-linecap="round"/>
+               <path d="M7,13 Q20,24 33,13" fill="none" stroke="#BC5D52" stroke-width="9" stroke-linecap="round"/>
+               <path d="M7,13 Q20,24 33,13" fill="none" stroke="#D9776A" stroke-width="6.4" stroke-linecap="round"/>
+               <path d="M7,13 Q20,24 33,13" fill="none" stroke="#F6DCD3" stroke-width="1.3" stroke-linecap="round" stroke-dasharray="1.5 4"/>
+               <circle cx="21.5" cy="19" r="3.6" fill="#D9776A" stroke="#BC5D52" stroke-width="1.3"/>`,
+      antlers:`<path d="M8,31 Q20,21 32,31" fill="none" stroke="#BC5D52" stroke-width="4.6" stroke-linecap="round"/>
+               <path d="M8,31 Q20,21 32,31" fill="none" stroke="#D9776A" stroke-width="2.6" stroke-linecap="round"/>
+               ${['M14,26 C12,18 10,13 6,8 M11.5,17 Q15,13 15,7 M8.5,11.5 Q5,12 2.5,10',
+                  'M26,26 C28,18 30,13 34,8 M28.5,17 Q25,13 25,7 M31.5,11.5 Q35,12 37.5,10']
+                 .map((d) => `<path d="${d}" fill="none" stroke="#A87E5A" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+                             `<path d="${d}" fill="none" stroke="#C99D74" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}`,
+      starcookie: `<path d="M20,5 L24.1,14.3 L34.3,15.4 L26.6,22.2 L28.8,32.2 L20,27 L11.2,32.2 L13.4,22.2 L5.7,15.4 L15.9,14.3 Z" fill="#E6C795" stroke="#CFA76E" stroke-width="1.6" stroke-linejoin="round"/>
+               <path d="M20,9.5 L22.8,16 L29.6,16.8 L24.5,21.3 L26,28 L20,24.5 L14,28 L15.5,21.3 L10.4,16.8 L17.2,16 Z" fill="none" stroke="#FBF4EA" stroke-width="1.3" stroke-linejoin="round" stroke-dasharray="2 1.6"/>
+               <circle cx="20" cy="19" r="1.6" fill="#D9776A"/><circle cx="17" cy="22.5" r="1.1" fill="#A9C49A"/><circle cx="23" cy="22.5" r="1.1" fill="#A9C49A"/>`,
       lights: `<path d="M3,11 Q20,28 37,11" fill="none" stroke="#BDB1A0" stroke-width="1.4"/>
                <circle cx="8" cy="15.5" r="3.2" fill="#F2D57E"/><circle cx="14.5" cy="18.8" r="3.2" fill="#CFE0C8"/>
                <circle cx="20" cy="19.7" r="3.2" fill="#F3CDB4"/><circle cx="25.5" cy="18.8" r="3.2" fill="#C9D8DF"/>
@@ -653,9 +723,10 @@
     // 整个场景：狗窝 + 所有姿势（同一时间只显示一个）+ 买到的玩具
     function lumiScene({ pose = 'sleep', toys = [], uid = 'm' } = {}) {
       const has = (t) => toys.includes(t);
+      const w = { scarf: has('scarf'), antlers: has('antlers') };
       const poses = {
-        sleep: POSE_SLEEP(), awake: POSE_AWAKE(), happy: POSE_HAPPY(),
-        stretch: POSE_STRETCH(), roll: POSE_ROLL(), eat: POSE_EAT(), stand: POSE_STAND(has('ball'))
+        sleep: POSE_SLEEP(w), awake: POSE_AWAKE(w), happy: POSE_HAPPY(w),
+        stretch: POSE_STRETCH(w), roll: POSE_ROLL(w), eat: POSE_EAT(w), stand: POSE_STAND(has('ball'), w)
       };
       const groups = Object.entries(poses)
         .map(([name, inner]) => `<g class="pose ${pose === name ? '' : 'off'}" data-pose="${name}">${inner}</g>`)
@@ -665,6 +736,7 @@
         <defs><clipPath id="cush-${uid}"><ellipse cx="120" cy="126" rx="80" ry="22"/></clipPath></defs>
         <ellipse cx="120" cy="167" rx="104" ry="8" fill="#000" opacity=".045"/>
         ${has('lights') ? stringLights() : ''}
+        ${has('xtree') ? `<g transform="translate(-10,22) scale(1.65)">${ICONS.xtree}</g>` : ''}
         ${has('frisbee') ? `<g transform="translate(14,70) scale(.85) rotate(-22 20 20)">${ICONS.frisbee}</g>` : ''}
         ${has('bear') ? `<g transform="translate(186,70) scale(.9)">${ICONS.bear}</g>` : ''}
         <ellipse cx="120" cy="120" rx="96" ry="34" fill="${C.rim}" stroke="${C.rimOut}" stroke-width="1.5"/>
@@ -698,6 +770,28 @@
     let bag = readJSON('lumiBag', null) || {};
     bag.toys = Array.isArray(bag.toys) ? bag.toys : [];
     bag.snacks = bag.snacks && typeof bag.snacks === 'object' ? bag.snacks : {};
+    bag.off = Array.isArray(bag.off) ? bag.off : [];   // 摘下来收着的配饰
+
+    // 节日和季节：日期是「月,日」，到了日子小卖部会多一栏限定，过了就把节日的东西收起来，明年再拿出来
+    const SEASONS = [
+      { id: 'xmas', name: '圣诞', from: [12, 1], to: [12, 31], note: '圣诞限定 · 12 月 31 日之后会收起来，明年圣诞再拿出来' }
+    ];
+    function activeSeason() {
+      const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate();
+      return SEASONS.find(({ from, to }) => {
+        const a = from[0] * 100 + from[1], b = to[0] * 100 + to[1];
+        return a <= b ? md >= a && md <= b : md >= a || md <= b;   // 支持跨年，比如 12/20 – 1/5
+      }) || null;
+    }
+    // 现在窝里看得到的东西（玩具 + 正在过的节日的装饰和配饰）
+    function shownItems() {
+      const season = activeSeason();
+      return bag.toys.filter((id) => {
+        const item = SHOP.find((i) => i.id === id);
+        if (item && item.season && (!season || season.id !== item.season)) return false;
+        return !bag.off.includes(id);
+      });
+    }
 
     function savePoints() { writeJSON('lumiPoints', points); }
     function saveBag() { writeJSON('lumiBag', bag); }
@@ -783,7 +877,7 @@
     }
 
     function drawScene() {
-      $('#lumiScene').innerHTML = lumiScene({ pose: activePose || currentMood(), toys: bag.toys, uid: 'main' });
+      $('#lumiScene').innerHTML = lumiScene({ pose: activePose || currentMood(), toys: shownItems(), uid: 'main' });
     }
 
     function hop() {
@@ -991,11 +1085,24 @@
       { id: 'frisbee', type: 'toy',   name: '飞盘',     price: 60, msg: '飞盘靠在窝后面，等着出门玩' },
       { id: 'bear',    type: 'toy',   name: '毛绒小熊', price: 70, msg: '小熊坐在窝后面，陪 Lumi 一起睡觉' },
       { id: 'blanket', type: 'toy',   name: '小毯子',   price: 80, msg: '窝里铺上了软软的小毯子' },
-      { id: 'lights',  type: 'toy',   name: '星星串灯', price: 100, msg: '窝上方挂起了一串小灯，一闪一闪的' }
+      { id: 'lights',  type: 'toy',   name: '星星串灯', price: 100, msg: '窝上方挂起了一串小灯，一闪一闪的' },
+      // 节日限定（season 对应上面 SEASONS 的 id；wear: 戴在 Lumi 身上，可以摘下）
+      { id: 'starcookie', type: 'snack', season: 'xmas', name: '星星饼干', price: 15, msg: 'Lumi 吃掉了星星饼干，圣诞快乐' },
+      { id: 'scarf',   type: 'toy', season: 'xmas', wear: true, name: '红围巾', price: 40, msg: 'Lumi 围上了红围巾，暖乎乎的' },
+      { id: 'antlers', type: 'toy', season: 'xmas', wear: true, name: '麋鹿角', price: 50, msg: 'Lumi 戴上了麋鹿角，变成小驯鹿啦' },
+      { id: 'xtree',   type: 'toy', season: 'xmas', name: '圣诞树', price: 90, msg: '圣诞树立在窝边，Lumi 绕着它转了一圈' }
     ];
     let shopTab = 'snack';
 
     function renderShop() {
+      const season = activeSeason();
+      const seasonTab = $('#seasonTab');
+      seasonTab.hidden = !season;
+      if (season) { seasonTab.dataset.tab = season.id; seasonTab.textContent = season.name; }
+      if (!['snack', 'toy', season && season.id].includes(shopTab)) shopTab = 'snack';
+      $('#seasonNote').hidden = !(season && shopTab === season.id);
+      if (season) $('#seasonNote').textContent = season.note;
+
       $$('.tab').forEach((t) => {
         const on = t.dataset.tab === shopTab;
         t.classList.toggle('bg-white', on);
@@ -1005,16 +1112,19 @@
         t.setAttribute('aria-selected', on);
       });
 
-      $('#shopGrid').innerHTML = SHOP.filter((i) => i.type === shopTab).sort((a, b) => a.price - b.price).map((item) => {
+      const inTab = (i) => (season && shopTab === season.id) ? i.season === season.id : (!i.season && i.type === shopTab);
+      $('#shopGrid').innerHTML = SHOP.filter(inTab).sort((a, b) => a.price - b.price).map((item) => {
         const owned = item.type === 'toy' && bag.toys.includes(item.id);
         const lack = Math.max(0, item.price - points);
-        const note = owned ? '已在窝里 ✓' : lack ? `还差 ${lack}` : (item.type === 'snack' ? '喂给 Lumi' : '买给 Lumi');
+        const note = owned
+          ? (item.wear ? (bag.off.includes(item.id) ? '收着 · 点一下戴上' : '戴着 ✓ · 点一下摘下') : '已在窝里 ✓')
+          : lack ? `还差 ${lack}` : (item.type === 'snack' ? '喂给 Lumi' : '买给 Lumi');
         const look = owned
           ? 'bg-sage-100 border-sage-200'
           : lack ? 'bg-white/50 border-line opacity-60' : 'bg-white/70 border-line hover:border-sage-200';
         return `
           <button data-item="${item.id}" class="rounded-2xl border ${look} px-2 pt-3 pb-2.5 flex flex-col items-center gap-1 transition-all duration-300 active:scale-[.97]"
-                  ${owned ? 'aria-disabled="true"' : ''}>
+                  ${owned && !item.wear ? 'aria-disabled="true"' : ''}>
             <span class="w-11 h-11">${icon(item.id)}</span>
             <span class="text-sm">${item.name}</span>
             <span class="inline-flex items-center gap-0.5 text-xs text-soft"><span class="inline-block w-4 h-4">${icon('bone')}</span>${item.price}</span>
@@ -1062,7 +1172,15 @@
       const btn = e.target.closest('[data-item]');
       if (!btn) return;
       const item = SHOP.find((i) => i.id === btn.dataset.item);
-      if (item.type === 'toy' && bag.toys.includes(item.id)) { toast(`${item.name}已经在窝里啦`); return; }
+      if (item.type === 'toy' && bag.toys.includes(item.id)) {
+        if (!item.wear) { toast(`${item.name}已经在窝里啦`); return; }
+        // 配饰：点一下摘下 / 戴上
+        const off = bag.off.includes(item.id);
+        bag.off = off ? bag.off.filter((x) => x !== item.id) : [...bag.off, item.id];
+        saveBag(); renderShop(); drawScene();
+        toast(off ? `给 Lumi 戴上了${item.name}` : `${item.name}先收起来啦`);
+        return;
+      }
       if (points < item.price) { toast(`还差 ${item.price - points} 根小骨头，先照顾一下自己吧`); return; }
 
       points -= item.price;
@@ -1222,7 +1340,8 @@
       const root = document.documentElement;
       if (root.classList.contains('skip-splash')) { splash.remove(); return; }
 
-      $('#splashLumi').innerHTML = lumiFront();
+      const worn = shownItems();
+      $('#splashLumi').innerHTML = lumiFront({ scarf: worn.includes('scarf'), antlers: worn.includes('antlers') });
 
       const btn = $('#enterBtn');
       setTimeout(() => btn.focus({ preventScroll: true }), 1200);
