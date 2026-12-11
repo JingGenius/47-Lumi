@@ -85,6 +85,16 @@
     .sparkle { transform-box: fill-box; transform-origin: center; animation: twinkle 2.2s ease-in-out infinite; }
     .lantern { transform-box: fill-box; transform-origin: 50% 0; animation: lanternSway 4.5s ease-in-out infinite; }
     .lantern.l2 { animation-delay: -2.2s; }
+    .bob { animation: bob 3.6s ease-in-out infinite; }
+    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    /* 天气：雪、雨、落叶、花瓣、萤火 */
+    .fx-layer { position: absolute; left: -6%; right: -6%; top: -8%; bottom: 4%; pointer-events: none; overflow: hidden;
+      -webkit-mask-image: radial-gradient(ellipse 62% 60% at 50% 48%, #000 55%, transparent 100%);
+              mask-image: radial-gradient(ellipse 62% 60% at 50% 48%, #000 55%, transparent 100%); }
+    .fx { position: absolute; top: -8%; display: block; will-change: transform; animation: fxFall linear infinite; }
+    @keyframes fxFall { from { transform: translate3d(0,0,0) rotate(0deg); } to { transform: translate3d(var(--dx,0px),300px,0) rotate(var(--rot,0deg)); } }
+    .fx.rise { top: auto; animation: fxRise ease-in-out infinite; }
+    @keyframes fxRise { 0% { transform: translate3d(0,0,0); opacity: 0; } 25%,70% { opacity: 1; } 100% { transform: translate3d(var(--dx,0px),-110px,0); opacity: 0; } }
     @keyframes lanternSway { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
     .sparkle.s2 { animation-delay: .5s; } .sparkle.s3 { animation-delay: 1s; } .sparkle.s4 { animation-delay: 1.5s; }
 
@@ -169,7 +179,8 @@
     button { -webkit-tap-highlight-color: transparent; }
 
     @media (prefers-reduced-motion: reduce) {
-      .lumi-wrap.hop, .breath, .tail, .head-tilt, .ftilt, .blink, .ear-l, .ear-r, .rock, .paddle, .munch, .zzz, .sparkle, .lantern, .snack-drop, .plus { animation: none !important; }
+      .lumi-wrap.hop, .breath, .tail, .head-tilt, .ftilt, .blink, .ear-l, .ear-r, .rock, .paddle, .munch, .zzz, .sparkle, .lantern, .bob, .snack-drop, .plus { animation: none !important; }
+      .fx-layer { display: none; }
       .zzz { opacity: .7; }
       .soft-in { animation: none; opacity: 1; }
       .hint-blink { animation: none; }
@@ -260,6 +271,7 @@
     <header class="text-center space-y-2">
       <h1 class="text-2xl font-bold tracking-wide">《47和Lumi的小窝》</h1>
       <p id="today" class="text-sm text-soft"></p>
+      <p id="weather" class="text-xs text-soft/80" hidden></p>
     </header>
 
     <!-- 1. Lumi 的陪伴 -->
@@ -268,6 +280,7 @@
            role="button" tabindex="0" aria-label="摸摸 Lumi">
         <div id="glow" class="glow absolute inset-x-4 top-2 bottom-6 rounded-full bg-sage-100 blur-2xl opacity-0 scale-75"></div>
         <div id="lumiScene" class="lumi-wrap relative select-none"></div>
+        <div id="weatherFx" class="fx-layer" aria-hidden="true"></div>
       </div>
       <p id="lumiText" class="mt-2 text-soft text-sm min-h-[1.25rem]">Lumi 在窝里打盹，等你回来</p>
       <p class="mt-1 text-[11px] text-soft/60">点一下 Lumi，看看她在做什么</p>
@@ -361,7 +374,6 @@
         <div class="inline-flex p-1 rounded-full bg-sand-100 border border-line text-sm" role="tablist">
           <button data-tab="snack" class="tab px-4 py-1.5 rounded-full transition-colors duration-300">零食</button>
           <button data-tab="toy"   class="tab px-4 py-1.5 rounded-full transition-colors duration-300">玩具</button>
-          <button id="seasonTab" data-tab="" class="tab px-4 py-1.5 rounded-full transition-colors duration-300" hidden></button>
         </div>
         <span class="inline-flex items-center gap-1 text-sm text-soft">
           <span class="bone-icon w-5 h-5"></span><b class="points text-ink font-semibold">0</b>
@@ -451,9 +463,61 @@
         <path d="M${bx - 3.6},${by - .6} H${bx + 3.6}" stroke="#D2A94E" stroke-width="1"/>
         <circle cx="${bx}" cy="${by + 1.9}" r="1" fill="#A97F35"/>` : ''}</g>`;
     }
-    // 脖子上戴的东西：圣诞围巾 / 春节项圈（两个节日不会同时出现）
+    // 五彩绳 + 香包（端午）
+    function sachet(x1, y1, x2, y2, pend = true) {
+      const bx = x2 - (x2 - x1) * 0.25, by = y2 - (y2 - y1) * 0.25 + 3;
+      const line = (c, wd, dash = '', off = 0) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${wd}" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}" stroke-dashoffset="${off}"` : ''}/>`;
+      return `<g>${line('#C2A07E', 6.4)}${line('#F2D57E', 4.4)}${line('#D9776A', 4.4, '3 9', 0)}${line('#A9C49A', 4.4, '3 9', 4)}${line('#9FB4C1', 4.4, '3 9', 8)}
+        ${pend ? `<path d="M${bx},${by + 2} V${by - 2}" stroke="#B89270" stroke-width="1.2"/>
+        <path d="M${bx - 5},${by + 3} Q${bx},${by} ${bx + 5},${by + 3} L${bx + 4},${by + 11} Q${bx},${by + 14} ${bx - 4},${by + 11} Z" fill="#D9776A" stroke="#BC5D52" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M${bx - 4.6},${by + 5.4} Q${bx},${by + 3.4} ${bx + 4.6},${by + 5.4}" fill="none" stroke="#F2CF73" stroke-width="1.2"/>
+        <path d="M${bx},${by + 13} v5 M${bx - 1.6},${by + 13} l-1,4 M${bx + 1.6},${by + 13} l1,4" stroke="#E9C873" stroke-width="1.3" stroke-linecap="round"/>` : ''}</g>`;
+    }
+    // 枫叶（20×20 的格子里）
+    const MAPLE = 'M10,1 L11.6,5 L14,3.8 L13.2,8.4 L17.6,6.6 L16.4,9.6 L19,10.4 L14.6,13.6 L15.4,15.6 L10.8,15 L11,19 L9,19 L9.2,15 L4.6,15.6 L5.4,13.6 L1,10.4 L3.6,9.6 L2.4,6.6 L6.8,8.4 L6,3.8 L8.4,5 Z';
+    const maple = (x, y, k, fill, stroke = 'none', sw = 0) =>
+      `<path transform="translate(${x},${y}) scale(${k})" d="${MAPLE}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+    // 枫叶领巾（加拿大日）
+    function bandana(x1, y1, x2, y2, front = true) {
+      const at = (t) => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+      const [ax, ay] = at(0.35), [bx, by] = at(1);
+      const tx = (ax + bx) / 2 + 1, ty = Math.max(ay, by) + 15;
+      return `<g>${front ? `<path d="M${ax},${ay} L${bx},${by} L${tx},${ty} Z" fill="${SC.main}" stroke="${SC.dark}" stroke-width="1.4" stroke-linejoin="round"/>
+        ${maple(tx - 3.6, (ay + by) / 2 + 2.4, .36, '#FBF6EC')}` : ''}
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${SC.dark}" stroke-width="7.5" stroke-linecap="round"/>
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${SC.main}" stroke-width="5" stroke-linecap="round"/></g>`;
+    }
+    // 脖子上戴的东西（不同节日的不会同时出现）
     const neck = (w, x1, y1, x2, y2, tail = true) =>
-      (w.scarf ? scarf(x1, y1, x2, y2, tail) : '') + (w.collar ? collar(x1, y1, x2, y2, tail) : '');
+      (w.scarf ? scarf(x1, y1, x2, y2, tail) : '') + (w.collar ? collar(x1, y1, x2, y2, tail) : '') +
+      (w.sachet ? sachet(x1, y1, x2, y2, tail) : '') + (w.bandana ? bandana(x1, y1, x2, y2, tail) : '');
+
+    // 兔耳朵发箍（复活节，侧面，画在头之前）
+    function bunnyEars() {
+      const ear = (x, y, rot, fill, out) => `<g transform="translate(${x},${y}) rotate(${rot})">
+        <path d="M0,0 C-4,-10 -6,-22 -2,-30 C2,-34 7,-30 7,-22 C7,-12 5,-4 4,0 Z" fill="${fill}" stroke="${out}" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M1.2,-4 C-1.6,-12 -2.6,-20 0,-26 C2.8,-28 4.6,-24 4.6,-18 C4.6,-11 3.8,-7 3,-4 Z" fill="#F3C6C0"/></g>`;
+      return ear(163, 58, -20, '#F4EFE8', '#D9CFC3') + ear(173, 56, -8, '#FBF8F3', '#D9CFC3');
+    }
+    // 小绿礼帽（圣帕特里克节，侧面，画在头之后）
+    function greenHat() {
+      return `<g transform="rotate(-14 172 52)">
+        <ellipse cx="172" cy="52" rx="14" ry="3.4" fill="#8FB98A" stroke="#6F9A6B" stroke-width="1.3"/>
+        <path d="M163,51 L164.5,35 Q172,32.5 179.5,35 L181,51 Z" fill="#9CC596" stroke="#6F9A6B" stroke-width="1.3" stroke-linejoin="round"/>
+        <rect x="163.6" y="45" width="16.8" height="4" fill="#5F8A5B"/>
+        <rect x="169" y="44.2" width="6" height="5.6" rx="1" fill="none" stroke="#E9C873" stroke-width="1.4"/></g>`;
+    }
+    // 小巫师帽（万圣节，侧面，画在头之后）
+    function witchHat() {
+      return `<g transform="rotate(-12 172 52)">
+        <ellipse cx="172" cy="52" rx="16" ry="3.6" fill="#8E7FA8" stroke="#6E6088" stroke-width="1.3"/>
+        <path d="M161,51 C164,42 166,34 170,26 C172,22 176,18 182,17 C178,22 178,30 182,51 Z" fill="#9A8BB5" stroke="#6E6088" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M162.4,47 Q172,49.5 181.6,47 L181.9,50.5 Q172,53 162,50.5 Z" fill="#E9A86A"/>
+        <circle cx="173" cy="36" r="1.6" fill="#F2D57E"/></g>`;
+    }
+    // 头上戴的：头后面（角、兔耳）和头前面（花、帽子）
+    const headBack = (w) => (w.antlers ? antlers() : '') + (w.bunnyears ? bunnyEars() : '');
+    const headFront = (w) => (w.flower ? flower() : '') + (w.greenhat ? greenHat() : '') + (w.witchhat ? witchHat() : '');
     // 绒花（春节）：别在头顶耳朵边上，画在头之后
     function flower(cx = 171, cy = 53, k = 1) {
       const petals = [0, 72, 144, 216, 288].map((a) => {
@@ -476,7 +540,7 @@
     // 通用的头（以趴着抬头的位置为基准，其他姿势用 transform 摆放）
     const HEAD = 'M152,70 C152,56 164,50 176,51 C184,52 188,56 192,60 C198,61 205,63 207,67 C209,72 208,79 203,81 C196,84 186,84 178,84 C168,85 158,82 154,78 C152,76 152,73 152,70 Z';
     const EAR = 'M160,56 C168,52 176,54 178,60 C180,70 174,82 166,86 C160,88 156,82 156,74 C156,66 156,60 160,56 Z';
-    function dogHead({ eye = 'open', mouth = 'smile', ear = true, horns = false, bloom = false } = {}) {
+    function dogHead({ eye = 'open', mouth = 'smile', ear = true, w = {} } = {}) {
       const eyes = {
         open:   `<circle cx="186" cy="63" r="3" fill="${C.eye}"/><circle cx="187" cy="62" r="1" fill="#fff"/>`,
         happy:  `<path d="M182,64 Q186,59.5 190,64" fill="none" stroke="${C.eye}" stroke-width="1.9" stroke-linecap="round"/>`,
@@ -487,9 +551,9 @@
         open:  `<path d="M204,76 Q199,90 188,80 Z" fill="${C.mouth}"/><path d="M193,81 Q193,89 197.5,87.5 Q200,84 198.5,80.5 Z" fill="${C.tongue}"/>`,
         none:  ''
       }[mouth];
-      return (horns ? antlers() : '') + furPath(HEAD) +
+      return headBack(w) + furPath(HEAD) +
         (ear ? `<path d="${EAR}" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>` : '') +
-        eyes + `<ellipse cx="205.5" cy="67" rx="4.6" ry="3.7" fill="${C.nose}"/>` + mouths + (bloom ? flower() : '');
+        eyes + `<ellipse cx="205.5" cy="67" rx="4.6" ry="3.7" fill="${C.nose}"/>` + mouths + headFront(w);
     }
 
     // 姿势一：蜷在窝里睡觉（参考第一张照片）
@@ -503,10 +567,10 @@
       ${limb(146, 125, 190, 133, 8)}
       ${limb(150, 131, 186, 141, 8, C.furShade)}
       ${neck(w, 147, 98, 150, 123, false)}
-      ${w.antlers ? `<g transform="translate(-2,37)">${antlers()}</g>` : ''}
+      <g transform="translate(-2,37)">${headBack(w)}</g>
       ${furPath('M150,108 C149,94 160,86 174,87 C183,88 188,92 192,96 C199,97 206,100 209,104 C212,109 211,117 206,120 C199,124 188,124 180,124 C170,125 160,122 155,118 C152,115 150,112 150,108 Z')}
       <path d="M158,92 C166,88 174,90 176,96 C178,106 172,117 164,120 C158,122 154,116 154,108 C154,100 155,95 158,92 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>
-      ${w.flower ? `<g transform="translate(-2,37)">${flower()}</g>` : ''}
+      <g transform="translate(-2,37)">${headFront(w)}</g>
       <path d="M182,101 Q187,105 193,101" fill="none" stroke="${C.eye}" stroke-width="1.8" stroke-linecap="round"/>
       <ellipse cx="208.5" cy="105" rx="4.8" ry="3.9" fill="${C.nose}"/>
       <path d="M205,118 Q199,121 192,119" fill="none" stroke="${C.out}" stroke-width="1.4" stroke-linecap="round"/>
@@ -528,7 +592,7 @@
       ${limb(150, 126, 196, 129, 8)}
       ${limb(154, 132, 192, 139, 8, C.furShade)}
       ${neck(w, 146, 87, 176, 95)}
-      <g class="head-tilt">${dogHead({ eye: 'open', mouth: 'smile', horns: w.antlers, bloom: w.flower })}</g>`;
+      <g class="head-tilt">${dogHead({ eye: 'open', mouth: 'smile', w })}</g>`;
 
     // 姿势三：今天的小事都完成，开心地坐起来
     const POSE_HAPPY = (w = {}) => `
@@ -539,10 +603,10 @@
       ${limb(136, 114, 134, 142, 9, C.furShade)}
       ${limb(148, 112, 148, 143, 9)}
       ${neck(w, 135, 69, 168, 73)}
-      ${w.antlers ? `<g transform="translate(-10,-19)">${antlers()}</g>` : ''}
+      <g transform="translate(-10,-19)">${headBack(w)}</g>
       ${furPath('M142,52 C142,38 154,31 166,32 C174,33 178,37 182,41 C188,42 195,44 197,48 C199,53 198,60 193,62 C186,65 176,65 168,65 C158,66 148,63 144,59 C142,57 142,55 142,52 Z')}
       <path d="M150,37 C158,33 166,35 168,41 C170,51 164,62 156,65 C150,67 146,61 146,53 C146,45 147,40 150,37 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/>
-      ${w.flower ? `<g transform="translate(-10,-19)">${flower()}</g>` : ''}
+      <g transform="translate(-10,-19)">${headFront(w)}</g>
       <path d="M173,43 Q177,38.5 181,43" fill="none" stroke="${C.eye}" stroke-width="1.9" stroke-linecap="round"/>
       <ellipse cx="196" cy="48" rx="4.6" ry="3.7" fill="${C.nose}"/>
       <path d="M194,58 Q189,70 179,63 Z" fill="${C.mouth}"/>
@@ -562,7 +626,7 @@
       ${limb(146, 134, 210, 138, 8, C.furShade)}
       ${limb(150, 130, 214, 132, 8)}
       ${neck(w, 151, 104, 153, 128, false)}
-      <g transform="translate(0,44)">${dogHead({ eye: 'happy', mouth: 'open', horns: w.antlers, bloom: w.flower })}</g>`;
+      <g transform="translate(0,44)">${dogHead({ eye: 'happy', mouth: 'open', w })}</g>`;
 
     // 姿势五：翻肚皮打滚（打滚时麋鹿角先摘一下，免得戳到窝）
     const POSE_ROLL = (w = {}) => `
@@ -589,7 +653,7 @@
       <ellipse cx="200" cy="122" rx="19" ry="5.5" fill="${C.bowl}" stroke="${C.bowlOut}" stroke-width="1.4"/>
       <ellipse cx="200" cy="122.5" rx="14.5" ry="3.6" fill="${C.kibble}"/>
       ${neck(w, 141, 103, 162, 108, false)}
-      <g class="munch"><g transform="translate(0,40) rotate(28 160 70)">${dogHead({ eye: 'closed', mouth: 'none', horns: w.antlers, bloom: w.flower })}</g></g>
+      <g class="munch"><g transform="translate(0,40) rotate(28 160 70)">${dogHead({ eye: 'closed', mouth: 'none', w })}</g></g>
       <path d="M181,122 C181,128 183,136 186,138 C192,141 208,141 214,138 C217,136 219,128 219,122 C217,126 209,128 200,128 C191,128 183,126 181,122 Z"
             fill="${C.bowl}" stroke="${C.bowlOut}" stroke-width="1.4" stroke-linejoin="round"/>`;
 
@@ -605,7 +669,7 @@
       ${furPath('M68,94 C66,80 80,74 92,80 C102,86 100,102 92,108 C84,112 70,108 68,94 Z')}
       ${neck(w, 149, 73, 176, 77)}
       <g class="head-tilt"><g transform="translate(-4,-12)">
-        ${dogHead({ eye: 'open', mouth: hasBall ? 'none' : 'open', horns: w.antlers, bloom: w.flower })}
+        ${dogHead({ eye: 'open', mouth: hasBall ? 'none' : 'open', w })}
         ${hasBall ? `<g transform="translate(187,66) scale(.46)">${ICONS.ball}</g>` : ''}
       </g></g>`;
 
@@ -638,7 +702,23 @@
           <path d="M70,108 Q100,128 130,108" fill="none" stroke="${SC.main}" stroke-width="12" stroke-linecap="round"/>
           <path d="M70,108 Q100,128 130,108" fill="none" stroke="${SC.light}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 5"/>
           <circle cx="111" cy="120" r="5.5" fill="${SC.main}" stroke="${SC.dark}" stroke-width="1.5"/></g>` : ''}
+        ${w.sachet ? `<g>
+          <path d="M72,108 Q100,126 128,108" fill="none" stroke="#C2A07E" stroke-width="7" stroke-linecap="round"/>
+          ${['#F2D57E', '#D9776A', '#A9C49A', '#9FB4C1'].map((c, i) => `<path d="M72,108 Q100,126 128,108" fill="none" stroke="${c}" stroke-width="4.8" stroke-linecap="round" ${i ? `stroke-dasharray="4 12" stroke-dashoffset="${i * 4}"` : ''}/>`).join('')}
+          <path d="M100,117 V121" stroke="#B89270" stroke-width="1.4"/>
+          <path d="M93,122 Q100,118 107,122 L105.5,133 Q100,137 94.5,133 Z" fill="#D9776A" stroke="#BC5D52" stroke-width="1.4" stroke-linejoin="round"/>
+          <path d="M93.8,125.5 Q100,122.5 106.2,125.5" fill="none" stroke="#F2CF73" stroke-width="1.4"/>
+          <path d="M100,136 v6 M98,136 l-1.4,5 M102,136 l1.4,5" stroke="#E9C873" stroke-width="1.5" stroke-linecap="round"/></g>` : ''}
+        ${w.bandana ? `<g>
+          <path d="M76,111 Q100,124 124,111 L100,146 Z" fill="${SC.main}" stroke="${SC.dark}" stroke-width="1.5" stroke-linejoin="round"/>
+          ${maple(93, 121, .7, '#FBF6EC')}
+          <path d="M70,108 Q100,126 130,108" fill="none" stroke="${SC.dark}" stroke-width="9" stroke-linecap="round"/>
+          <path d="M70,108 Q100,126 130,108" fill="none" stroke="${SC.main}" stroke-width="6.4" stroke-linecap="round"/></g>` : ''}
         <g class="ftilt">
+          ${w.bunnyears ? `<g>${['M82,42 C74,26 72,8 78,0 C84,-4 90,6 90,20 C90,30 90,36 92,40 Z', 'M118,42 C126,26 128,8 122,0 C116,-4 110,6 110,20 C110,30 110,36 108,40 Z']
+              .map((d) => `<path d="${d}" fill="#FBF8F3" stroke="#D9CFC3" stroke-width="1.6" stroke-linejoin="round"/>`).join('')}
+              ${['M83.5,36 C78,24 77,10 80,5 C84,3 87,10 87,20 C87,28 87,32 88,36 Z', 'M116.5,36 C122,24 123,10 120,5 C116,3 113,10 113,20 C113,28 113,32 112,36 Z']
+              .map((d) => `<path d="${d}" fill="#F3C6C0"/>`).join('')}</g>` : ''}
           ${w.antlers ? ['M88,41 C84,30 78,22 70,16 M82,30 Q85,22 83,14 M76,23 Q70,23 63,20',
                          'M112,41 C116,30 122,22 130,16 M118,30 Q115,22 117,14 M124,23 Q130,23 137,20']
               .map((d) => `<path d="${d}" fill="none" stroke="#A87E5A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` +
@@ -650,6 +730,16 @@
           <g class="ear-l"><path d="M70,46 C58,44 48,54 46,70 C44,88 50,102 60,104 C68,105 72,96 72,84 C72,70 76,54 70,46 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/></g>
           ${w.flower ? flower(72, 44, 1.35) : ''}
           <g class="ear-r"><path d="M130,46 C142,44 152,54 154,70 C156,88 150,102 140,104 C132,105 128,96 128,84 C128,70 124,54 130,46 Z" fill="${C.ear}" stroke="${C.earOut}" stroke-width="1.4"/></g>
+          ${w.greenhat ? `<g transform="rotate(-8 100 38)">
+            <ellipse cx="100" cy="38" rx="26" ry="5.5" fill="#8FB98A" stroke="#6F9A6B" stroke-width="1.6"/>
+            <path d="M86,37 L88,12 Q100,8 112,12 L114,37 Z" fill="#9CC596" stroke="#6F9A6B" stroke-width="1.6" stroke-linejoin="round"/>
+            <rect x="86.7" y="28" width="26.6" height="6" fill="#5F8A5B"/>
+            <rect x="96" y="26.8" width="8" height="8.4" rx="1.4" fill="none" stroke="#E9C873" stroke-width="1.8"/></g>` : ''}
+          ${w.witchhat ? `<g transform="rotate(-8 100 38)">
+            <ellipse cx="100" cy="38" rx="32" ry="6.5" fill="#8E7FA8" stroke="#6E6088" stroke-width="1.6"/>
+            <path d="M82,37 C88,24 92,12 98,2 C101,-4 108,-8 116,-8 C110,-2 108,8 110,18 C112,26 115,32 118,37 Z" fill="#9A8BB5" stroke="#6E6088" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M83.5,31 Q100,35 116.5,31 L118,37 Q100,41 82,37 Z" fill="#E9A86A"/>
+            <circle cx="102" cy="16" r="2.2" fill="#F2D57E"/></g>` : ''}
           <g class="blink">
             <circle cx="84" cy="72" r="4.6" fill="${C.eye}"/><circle cx="116" cy="72" r="4.6" fill="${C.eye}"/>
             <circle cx="85.8" cy="70.4" r="1.5" fill="#fff"/><circle cx="117.8" cy="70.4" r="1.5" fill="#fff"/>
@@ -754,11 +844,138 @@
                <path d="M20,8.8 C13.5,12 13.5,25 20,28.4 M20,8.8 C26.5,12 26.5,25 20,28.4" fill="none" stroke="#BC5D52" stroke-width="1.1"/>
                <rect x="14.5" y="27.6" width="11" height="3.2" rx="1.2" fill="#E9C873" stroke="#D2A94E" stroke-width=".8"/>
                <path d="M17.5,31 v6 M20,31 v7.5 M22.5,31 v6" stroke="#E9C873" stroke-width="1.5" stroke-linecap="round"/>`,
+      // ---- 圣帕特里克节 ----
+      shamcookie: `<circle cx="20" cy="20" r="13" fill="#E6C795" stroke="#CFA76E" stroke-width="1.6"/>
+               <path d="M20,21 q1.5,5 4,7.5" fill="none" stroke="#7FA372" stroke-width="1.6" stroke-linecap="round"/>
+               <circle cx="20" cy="15.4" r="3.8" fill="#A9C49A" stroke="#7FA372" stroke-width="1"/>
+               <circle cx="15.6" cy="21" r="3.8" fill="#A9C49A" stroke="#7FA372" stroke-width="1"/>
+               <circle cx="24.4" cy="21" r="3.8" fill="#A9C49A" stroke="#7FA372" stroke-width="1"/>`,
+      greenhat: `<ellipse cx="20" cy="31" rx="16" ry="4.5" fill="#8FB98A" stroke="#6F9A6B" stroke-width="1.4"/>
+               <path d="M9.5,30 L11.5,9 Q20,6 28.5,9 L30.5,30 Z" fill="#9CC596" stroke="#6F9A6B" stroke-width="1.4" stroke-linejoin="round"/>
+               <rect x="10.4" y="22" width="19.2" height="5" fill="#5F8A5B"/>
+               <rect x="16.5" y="21" width="7" height="7" rx="1.2" fill="none" stroke="#E9C873" stroke-width="1.6"/>`,
+      potgold: `<circle cx="15" cy="15" r="3" fill="#F2CF73" stroke="#D2A94E" stroke-width=".8"/><circle cx="20.5" cy="13.5" r="3" fill="#F2CF73" stroke="#D2A94E" stroke-width=".8"/>
+               <circle cx="25.5" cy="15.5" r="3" fill="#F2CF73" stroke="#D2A94E" stroke-width=".8"/>
+               <path d="M9,18 H31 C32,23 30,32 26,34 H14 C10,32 8,23 9,18 Z" fill="#7F7672" stroke="#625A57" stroke-width="1.4" stroke-linejoin="round"/>
+               <rect x="7.5" y="16.5" width="25" height="4" rx="2" fill="#8E8581" stroke="#625A57" stroke-width="1.2"/>`,
+      rainbow: `${['#F3B8A8', '#F2D57E', '#CFE0C8', '#C9D8DF'].map((c, i) => `<path d="M${4 + i * 3},30 A${16 - i * 3},${16 - i * 3} 0 0 1 ${36 - i * 3},30" fill="none" stroke="${c}" stroke-width="3.2"/>`).join('')}
+               <g transform="translate(22,20) scale(.5)"><circle cx="15" cy="15" r="3" fill="#F2CF73"/><circle cx="20.5" cy="13.5" r="3" fill="#F2CF73"/><circle cx="25.5" cy="15.5" r="3" fill="#F2CF73"/><path d="M9,18 H31 C32,23 30,32 26,34 H14 C10,32 8,23 9,18 Z" fill="#7F7672" stroke="#625A57" stroke-width="2"/><rect x="7.5" y="16.5" width="25" height="4" rx="2" fill="#8E8581"/></g>`,
+      // ---- 复活节 ----
+      carrotcake: `<rect x="9" y="19" width="22" height="12" rx="3" fill="#E8C9A0" stroke="#CDA877" stroke-width="1.6"/>
+               <path d="M9,21 C12,24 14,19 17,22 C20,25 22,19 25,22 C28,25 30,20 31,21 L31,18.5 Q31,17 29.5,17 L10.5,17 Q9,17 9,18.5 Z" fill="#FBF4EA" stroke="#CDA877" stroke-width="1.2" stroke-linejoin="round"/>
+               <path d="M17.5,16.5 C17,13 20,8 23.5,7 C24,10.5 21.5,14 17.5,16.5 Z" fill="#EFB47F" stroke="#D69563" stroke-width="1"/>
+               <path d="M23.5,7 q.5,-3 3,-3.5 M23.5,7 q3,-1.2 4.5,.8" fill="none" stroke="#9DBA8C" stroke-width="1.5" stroke-linecap="round"/>`,
+      bunnyears: `<path d="M8,32 Q20,22 32,32" fill="none" stroke="#E0B3AA" stroke-width="5" stroke-linecap="round"/>
+               <path d="M8,32 Q20,22 32,32" fill="none" stroke="#F3C6C0" stroke-width="3" stroke-linecap="round"/>
+               <path d="M14,27 C9,18 8,7 12,3 C16,1 18,8 18,15 C18,20 18,24 18,26 Z" fill="#FBF8F3" stroke="#D9CFC3" stroke-width="1.3"/>
+               <path d="M14.5,23 C11.5,16 11,9 13,6 C15.5,5 16.3,10 16.3,15 C16.3,19 16.2,21 16,23 Z" fill="#F3C6C0"/>
+               <path d="M26,27 C31,18 32,7 28,3 C24,1 22,8 22,15 C22,20 22,24 22,26 Z" fill="#FBF8F3" stroke="#D9CFC3" stroke-width="1.3"/>
+               <path d="M25.5,23 C28.5,16 29,9 27,6 C24.5,5 23.7,10 23.7,15 C23.7,19 23.8,21 24,23 Z" fill="#F3C6C0"/>`,
+      eggs:   `<path d="M3,35 q1.5,-5 3,0 q1.5,-6 3,0 M30,35 q1.5,-5 3,0 q1.5,-6 3,0" fill="none" stroke="#9DBA8C" stroke-width="1.4" stroke-linecap="round"/>
+               <ellipse cx="12" cy="26" rx="6" ry="8" fill="#F3CDB4" stroke="#D9AE93" stroke-width="1.3"/>
+               <path d="M6.5,25 l2,-2 2,2 2,-2 2,2 2,-2" fill="none" stroke="#FBF4EA" stroke-width="1.3"/>
+               <ellipse cx="31" cy="25" rx="5.5" ry="7.5" fill="#F2D57E" stroke="#D6B95E" stroke-width="1.3"/>
+               <path d="M25.8,27 H36.2" stroke="#FBF4EA" stroke-width="1.6"/>
+               <ellipse cx="21.5" cy="28" rx="6.5" ry="8.5" fill="#C9D8DF" stroke="#9FB4C1" stroke-width="1.3"/>
+               <circle cx="19" cy="26" r="1.1" fill="#FBF4EA"/><circle cx="23.5" cy="24.5" r="1.1" fill="#FBF4EA"/><circle cx="22.5" cy="30.5" r="1.1" fill="#FBF4EA"/>`,
+      // ---- 端午 ----
+      zongzi: `<path d="M20,6 L33,31 L7,31 Z" fill="#A9C49A" stroke="#7FA372" stroke-width="1.6" stroke-linejoin="round"/>
+               <path d="M20,6 L15.5,31 M20,6 L25.5,31" stroke="#8FB282" stroke-width="1"/>
+               <path d="M14,18 Q20,15.5 26,18 M9.8,26 Q20,22 30.2,26" fill="none" stroke="#EADBC4" stroke-width="1.8" stroke-linecap="round"/>`,
+      sachet: `<path d="M20,10 C12,2 28,2 20,10" fill="none" stroke="#A9C49A" stroke-width="1.6"/>
+               <path d="M11,15 Q20,9 29,15 L27,28 Q20,33 13,28 Z" fill="#D9776A" stroke="#BC5D52" stroke-width="1.4" stroke-linejoin="round"/>
+               <path d="M12,18 Q20,13.5 28,18" fill="none" stroke="#F2CF73" stroke-width="1.6"/>
+               <circle cx="20" cy="23" r="2.6" fill="#F2CF73"/>
+               <path d="M20,31 v6 M18,31 l-1.5,5.5 M22,31 l1.5,5.5" stroke="#E9C873" stroke-width="1.4" stroke-linecap="round"/>`,
+      dragonboat: `<path d="M6,35 q3,-2 6,0 q3,2 6,0 M22,35 q3,-2 6,0 q3,2 6,0" fill="none" stroke="#C9D8DF" stroke-width="1.4" stroke-linecap="round"/>
+               <path d="M5,21 C3,17 2,14 4,11 C6.5,14.5 7.5,18 8.5,21 Z" fill="#A9C49A" stroke="#7FA372" stroke-width="1.1"/>
+               <path d="M33,21 C35,15 38,12 37,8 C33.5,8 30.5,12 30.5,16 L30.5,21 Z" fill="#A9C49A" stroke="#7FA372" stroke-width="1.1" stroke-linejoin="round"/>
+               <circle cx="34.6" cy="12" r="1" fill="#3A2A25"/>
+               <path d="M3,21 H37 Q34,31 20,31 Q6,31 3,21 Z" fill="#E3B784" stroke="#C29466" stroke-width="1.4" stroke-linejoin="round"/>
+               <path d="M9,24 q2,2.4 4,0 M15,25 q2,2.4 4,0 M21,25 q2,2.4 4,0 M27,24 q2,2.4 4,0" fill="none" stroke="#C29466" stroke-width="1.1"/>
+               <rect x="17" y="15" width="6" height="6" rx="1" fill="#D9776A" stroke="#BC5D52" stroke-width="1"/>`,
+      // ---- 加拿大日 ----
+      maplecookie: `<path transform="translate(2.5,2.5) scale(1.75)" d="M10,1 L11.6,5 L14,3.8 L13.2,8.4 L17.6,6.6 L16.4,9.6 L19,10.4 L14.6,13.6 L15.4,15.6 L10.8,15 L11,19 L9,19 L9.2,15 L4.6,15.6 L5.4,13.6 L1,10.4 L3.6,9.6 L2.4,6.6 L6.8,8.4 L6,3.8 L8.4,5 Z" fill="#E6C795" stroke="#CFA76E" stroke-width=".9" stroke-linejoin="round"/>
+               <path d="M20,10 V31 M20,22 L13,17 M20,22 L27,17" fill="none" stroke="#F6E4C4" stroke-width="1.3" stroke-linecap="round"/>`,
+      bandana: `<path d="M8,12 Q20,17 32,12 L20,34 Z" fill="#D9776A" stroke="#BC5D52" stroke-width="1.4" stroke-linejoin="round"/>
+               <path transform="translate(15.5,15.5) scale(.45)" d="M10,1 L11.6,5 L14,3.8 L13.2,8.4 L17.6,6.6 L16.4,9.6 L19,10.4 L14.6,13.6 L15.4,15.6 L10.8,15 L11,19 L9,19 L9.2,15 L4.6,15.6 L5.4,13.6 L1,10.4 L3.6,9.6 L2.4,6.6 L6.8,8.4 L6,3.8 L8.4,5 Z" fill="#FBF6EC"/>
+               <path d="M5,10 Q20,16 35,10" fill="none" stroke="#BC5D52" stroke-width="5.4" stroke-linecap="round"/>
+               <path d="M5,10 Q20,16 35,10" fill="none" stroke="#D9776A" stroke-width="3.4" stroke-linecap="round"/>`,
+      flag:   `<path d="M8,4 V38" stroke="#B89270" stroke-width="2" stroke-linecap="round"/>
+               <rect x="9" y="5" width="28" height="16" fill="#FBF8F3"/>
+               <rect x="9" y="5" width="7" height="16" fill="#D9776A"/><rect x="30" y="5" width="7" height="16" fill="#D9776A"/>
+               <rect x="9" y="5" width="28" height="16" fill="none" stroke="#BC5D52" stroke-width="1"/>
+               <path transform="translate(18.2,8.2) scale(.48)" d="M10,1 L11.6,5 L14,3.8 L13.2,8.4 L17.6,6.6 L16.4,9.6 L19,10.4 L14.6,13.6 L15.4,15.6 L10.8,15 L11,19 L9,19 L9.2,15 L4.6,15.6 L5.4,13.6 L1,10.4 L3.6,9.6 L2.4,6.6 L6.8,8.4 L6,3.8 L8.4,5 Z" fill="#D9776A"/>`,
+      // ---- 中秋 ----
+      mooncake: `${Array.from({ length: 12 }, (_, i) => { const t = i * Math.PI / 6; return `<circle cx="${(20 + Math.cos(t) * 11.5).toFixed(1)}" cy="${(20 + Math.sin(t) * 11.5).toFixed(1)}" r="3.4" fill="#E3B784" stroke="#C29466" stroke-width="1.2"/>`; }).join('')}
+               <circle cx="20" cy="20" r="11.6" fill="#E3B784"/>
+               <circle cx="20" cy="20" r="7" fill="none" stroke="#C29466" stroke-width="1.2"/>
+               <text x="20" y="23.2" font-size="8.5" text-anchor="middle" fill="#B07C52" font-weight="700">月</text>`,
+      rabbitlamp: `<path d="M5,5 L14,16" stroke="#B89270" stroke-width="1.6" stroke-linecap="round"/>
+               <path d="M24,17 C23,9 26,5 28.5,6 C30.5,8 28.5,13 27.5,18 Z" fill="#FBF8F3" stroke="#E0B3AA" stroke-width="1.2"/>
+               <path d="M28,18 C29.5,11 33.5,8.5 35,10 C36,12.5 32.5,16 30.5,19 Z" fill="#FBF8F3" stroke="#E0B3AA" stroke-width="1.2"/>
+               <path d="M25.5,15 C25.2,10.5 26.5,8 27.6,8.6 C28.4,10 27.4,13 27,15.5 Z" fill="#F3C6C0"/>
+               <ellipse cx="20" cy="24" rx="14" ry="9" fill="#FBF8F3" stroke="#E0B3AA" stroke-width="1.4"/>
+               <ellipse cx="18" cy="24.5" rx="8" ry="5" fill="#F6DCD3" opacity=".6"/>
+               <circle cx="29.5" cy="21.5" r="1.3" fill="#D9776A"/>
+               <path d="M8,27 Q5,26 6,23" fill="none" stroke="#E0B3AA" stroke-width="1.2"/>
+               <circle cx="12" cy="34" r="2.6" fill="#E9C873" stroke="#D2A94E" stroke-width=".8"/><circle cx="27" cy="34" r="2.6" fill="#E9C873" stroke="#D2A94E" stroke-width=".8"/>`,
+      moon:   `<circle cx="20" cy="20" r="17" fill="#F6E7B5" opacity=".35"/>
+               <circle cx="20" cy="20" r="12" fill="#F6E7B5" stroke="#E8D08A" stroke-width="1.3"/>
+               <circle cx="16" cy="17" r="2.4" fill="#EEDCA0"/><circle cx="23.5" cy="23" r="3" fill="#EEDCA0"/><circle cx="24" cy="14.5" r="1.4" fill="#EEDCA0"/>`,
+      // ---- 感恩节 ----
+      pumpkinpie: `<ellipse cx="20" cy="25" rx="15.5" ry="8.5" fill="#E8C9A0" stroke="#CDA877" stroke-width="1.5"/>
+               <ellipse cx="20" cy="24" rx="12" ry="6" fill="#E8A86A" stroke="#D69563" stroke-width="1"/>
+               <path d="M5.5,25 q2,-1 3,1 M32,23 q2,1 2.6,3 M12,31.5 q2,1 3.5,0 M24,32 q2,0 3.5,-1" fill="none" stroke="#CDA877" stroke-width="1"/>
+               <path d="M16,23 q4,-8 8,0 q-4,2.2 -8,0 Z" fill="#FBF6EC" stroke="#E2D3BC" stroke-width="1"/>`,
+      gourds: `<path d="M19,13 q5,-4 8,1 q-4,2 -8,-1 Z" fill="#A9C49A" stroke="#8AA87C" stroke-width=".9"/>
+               <ellipse cx="16" cy="25" rx="11.5" ry="9" fill="#EFB47F" stroke="#D69563" stroke-width="1.4"/>
+               <path d="M16,16.4 Q10.5,25 16,33.6 M16,16.4 Q21.5,25 16,33.6" fill="none" stroke="#D69563" stroke-width="1.1"/>
+               <path d="M16,17 q0,-4 2.4,-5" fill="none" stroke="#8AA87C" stroke-width="2.2" stroke-linecap="round"/>
+               <ellipse cx="31" cy="29" rx="7" ry="5.6" fill="#F2D57E" stroke="#D6B95E" stroke-width="1.3"/>
+               <path d="M31,23.6 Q28,29 31,34.4" fill="none" stroke="#D6B95E" stroke-width="1"/>
+               <path d="M31,24 q0,-3 2,-3.6" fill="none" stroke="#8AA87C" stroke-width="1.8" stroke-linecap="round"/>`,
+      leafgarland: `<path d="M2,10 Q20,26 38,10" fill="none" stroke="#B89270" stroke-width="1.2"/>
+               ${[[6, 13.6, '#E8A86A', 20], [13, 17.6, '#D9776A', -10], [20, 18.6, '#F2D57E', 10], [27, 17.6, '#C99D74', -20], [34, 13.6, '#E8A86A', 15]]
+                 .map(([x, y, c, a]) => `<ellipse cx="${x}" cy="${y + 4}" rx="3" ry="5" fill="${c}" transform="rotate(${a} ${x} ${y + 4})"/>`).join('')}`,
+      // ---- 万圣节 ----
+      pumpkincookie: `<circle cx="20" cy="21.5" r="13" fill="#EFB47F" stroke="#D69563" stroke-width="1.6"/>
+               <path d="M20,8.8 Q14,21.5 20,34.2 M20,8.8 Q26,21.5 20,34.2" fill="none" stroke="#E29F67" stroke-width="1.1"/>
+               <path d="M20,9 q0,-4 3,-5" fill="none" stroke="#8AA87C" stroke-width="2.2" stroke-linecap="round"/>
+               <circle cx="15.5" cy="20" r="1.5" fill="#8A5A3C"/><circle cx="24.5" cy="20" r="1.5" fill="#8A5A3C"/>
+               <path d="M15.5,25.5 Q20,29 24.5,25.5" fill="none" stroke="#8A5A3C" stroke-width="1.4" stroke-linecap="round"/>`,
+      witchhat: `<ellipse cx="20" cy="32" rx="17" ry="4.5" fill="#8E7FA8" stroke="#6E6088" stroke-width="1.4"/>
+               <path d="M10,31 C13,22 15,14 19,7 C21,3 25,1 30,1 C26,5 25,12 26,19 C27,24 29,28 30,31 Z" fill="#9A8BB5" stroke="#6E6088" stroke-width="1.4" stroke-linejoin="round"/>
+               <path d="M11,27 Q20,30 29,27 L30,31 Q20,34 10,31 Z" fill="#E9A86A"/>
+               <circle cx="21" cy="17" r="1.7" fill="#F2D57E"/>`,
+      jacklantern: `<circle cx="20" cy="24" r="18" fill="#F6D77E" opacity=".2"/>
+               <ellipse cx="20" cy="25" rx="14.5" ry="11" fill="#EFB47F" stroke="#D69563" stroke-width="1.5"/>
+               <path d="M20,14 Q13,25 20,36 M20,14 Q27,25 20,36" fill="none" stroke="#E29F67" stroke-width="1.1"/>
+               <path d="M20,14.5 q0,-5 3,-6.5" fill="none" stroke="#8AA87C" stroke-width="2.6" stroke-linecap="round"/>
+               <path d="M11.5,22.5 L15,18 L17.5,23 Z M28.5,22.5 L25,18 L22.5,23 Z" fill="#F8DE90" stroke="#C9844E" stroke-width=".8" stroke-linejoin="round"/>
+               <path d="M12,27 Q20,34.5 28,27 L25.5,28 L24,26.4 L22,28.6 L20,26.6 L18,28.6 L16,26.4 L14.5,28 Z" fill="#F8DE90" stroke="#C9844E" stroke-width=".8" stroke-linejoin="round"/>`,
+      ghost:  `<path d="M10,34 L10,18 C10,9 15,5 20,5 C25,5 30,9 30,18 L30,34 Q27.5,31 25,34 Q22.5,31 20,34 Q17.5,31 15,34 Q12.5,31 10,34 Z" fill="#FBF8F3" stroke="#D9CFC3" stroke-width="1.5" stroke-linejoin="round"/>
+               <ellipse cx="16.5" cy="17" rx="1.5" ry="2.1" fill="#6E6088"/><ellipse cx="23.5" cy="17" rx="1.5" ry="2.1" fill="#6E6088"/>
+               <circle cx="13.5" cy="21.5" r="1.8" fill="#F3C6C0"/><circle cx="26.5" cy="21.5" r="1.8" fill="#F3C6C0"/>
+               <ellipse cx="20" cy="22.5" rx="1.4" ry="1.7" fill="#6E6088"/>`,
       lights: `<path d="M3,11 Q20,28 37,11" fill="none" stroke="#BDB1A0" stroke-width="1.4"/>
                <circle cx="8" cy="15.5" r="3.2" fill="#F2D57E"/><circle cx="14.5" cy="18.8" r="3.2" fill="#CFE0C8"/>
                <circle cx="20" cy="19.7" r="3.2" fill="#F3CDB4"/><circle cx="25.5" cy="18.8" r="3.2" fill="#C9D8DF"/>
                <circle cx="32" cy="15.5" r="3.2" fill="#F2D57E"/>`
     };
+
+    // 秋叶花环挂在窝的前沿
+    function leafGarland() {
+      const cols = ['#E8A86A', '#D9776A', '#F2D57E', '#C99D74'];
+      let leaves = '';
+      for (let i = 0; i < 11; i++) {
+        const t = 0.06 + i * 0.088, u = 1 - t;
+        const x = u ** 3 * 36 + 3 * u * u * t * 66 + 3 * u * t * t * 174 + t ** 3 * 204;
+        const y = u ** 3 * 138 + 3 * u * u * t * 157 + 3 * u * t * t * 157 + t ** 3 * 138;
+        leaves += `<ellipse cx="${x.toFixed(1)}" cy="${(y + 4).toFixed(1)}" rx="3" ry="5" fill="${cols[i % 4]}" transform="rotate(${(i % 2 ? -18 : 18)} ${x.toFixed(1)} ${(y + 4).toFixed(1)})"/>`;
+      }
+      return `<g><path d="M36,138 C66,157 174,157 204,138" fill="none" stroke="#B89270" stroke-width="1.2"/>${leaves}</g>`;
+    }
 
     // 星星串灯挂在窝的上方
     function stringLights() {
@@ -779,7 +996,8 @@
     // 整个场景：狗窝 + 所有姿势（同一时间只显示一个）+ 买到的玩具
     function lumiScene({ pose = 'sleep', toys = [], uid = 'm' } = {}) {
       const has = (t) => toys.includes(t);
-      const w = { scarf: has('scarf'), antlers: has('antlers'), collar: has('collar'), flower: has('flower') };
+      const w = {};
+      toys.forEach((t) => { w[t] = true; });
       const poses = {
         sleep: POSE_SLEEP(w), awake: POSE_AWAKE(w), happy: POSE_HAPPY(w),
         stretch: POSE_STRETCH(w), roll: POSE_ROLL(w), eat: POSE_EAT(w), stand: POSE_STAND(has('ball'), w)
@@ -791,11 +1009,16 @@
       <svg viewBox="0 0 240 180" class="w-full h-auto overflow-visible" aria-hidden="true">
         <defs><clipPath id="cush-${uid}"><ellipse cx="120" cy="126" rx="80" ry="22"/></clipPath></defs>
         <ellipse cx="120" cy="167" rx="104" ry="8" fill="#000" opacity=".045"/>
+        ${has('rainbow') ? `<g opacity=".6">${['#F3B8A8', '#F2D57E', '#CFE0C8', '#C9D8DF'].map((c, i) => `<path d="M${10 + i * 7},118 A${110 - i * 7},${96 - i * 7} 0 0 1 ${230 - i * 7},118" fill="none" stroke="${c}" stroke-width="7"/>`).join('')}</g>` : ''}
+        ${has('moon') ? `<g transform="translate(196,-4) scale(1.05)">${ICONS.moon}</g>` : ''}
+        ${has('ghost') ? `<g transform="translate(4,4) scale(.85)"><g class="bob">${ICONS.ghost}</g></g>` : ''}
         ${has('lights') ? stringLights() : ''}
         ${has('xtree') ? `<g transform="translate(-10,22) scale(1.65)">${ICONS.xtree}</g>` : ''}
         ${has('lantern') ? `<g transform="translate(2,-2) scale(1.25)"><g class="lantern">${ICONS.lantern}</g></g>
             <g transform="translate(188,-2) scale(1.25)"><g class="lantern l2">${ICONS.lantern}</g></g>` : ''}
         ${has('frisbee') ? `<g transform="translate(14,70) scale(.85) rotate(-22 20 20)">${ICONS.frisbee}</g>` : ''}
+        ${has('flag') ? `<g transform="translate(196,36)">${ICONS.flag}</g>` : ''}
+        ${has('rainbow') ? `<g transform="translate(-6,86) scale(.8)">${ICONS.potgold}</g>` : ''}
         ${has('bear') ? `<g transform="translate(186,70) scale(.9)">${ICONS.bear}</g>` : ''}
         <ellipse cx="120" cy="120" rx="96" ry="34" fill="${C.rim}" stroke="${C.rimOut}" stroke-width="1.5"/>
         <ellipse cx="120" cy="126" rx="80" ry="22" fill="${has('blanket') ? C.blanket : C.cushion}"/>
@@ -811,6 +1034,12 @@
         ${has('duck') ? `<g transform="translate(206,132) scale(.78)">${ICONS.duck}</g>` : ''}
         ${has('carrot') ? `<g transform="translate(22,150) scale(.72)">${ICONS.carrot}</g>` : ''}
         ${has('rope') ? `<g transform="translate(164,150) scale(.78)">${ICONS.rope}</g>` : ''}
+        ${has('leafgarland') ? leafGarland() : ''}
+        ${has('eggs') ? `<g transform="translate(56,140) scale(.85)">${ICONS.eggs}</g>` : ''}
+        ${has('dragonboat') ? `<g transform="translate(50,134) scale(1.1)">${ICONS.dragonboat}</g>` : ''}
+        ${has('gourds') ? `<g transform="translate(56,142) scale(.8)">${ICONS.gourds}</g>` : ''}
+        ${has('jacklantern') ? `<g transform="translate(58,138) scale(.8)">${ICONS.jacklantern}</g>` : ''}
+        ${has('rabbitlamp') ? `<g transform="translate(92,140) scale(.72)">${ICONS.rabbitlamp}</g>` : ''}
         ${has('hongbao') ? `<g transform="translate(128,146) scale(.62) rotate(-14 20 20)">${ICONS.hongbao}</g>` : ''}
       </svg>`;
     }
@@ -831,34 +1060,64 @@
     bag.snacks = bag.snacks && typeof bag.snacks === 'object' ? bag.snacks : {};
     bag.off = Array.isArray(bag.off) ? bag.off : [];   // 摘下来收着的配饰
 
-    // 节日和季节：日期是「月,日」，到了日子小卖部会多一栏限定，过了就把节日的东西收起来，明年再拿出来
-    // 农历节日每年日期不同，写在 years 里（年份: [开始, 结束]），没写到的年份就不开
+    // ---------- 节日 ----------
+    // 到了日子小卖部会多一栏限定；过了就把这个节日的东西收起来，明年再拿出来。几个节日可以同时开。
+    // when(年份) 返回 [[开始月, 日], [结束月, 日]]，返回空就是这一年不开
+    const shiftDay = (y, [m, d], n) => { const t = new Date(y, m - 1, d + n); return [t.getMonth() + 1, t.getDate()]; };
+    const around = (y, day, before, after) => day && [shiftDay(y, day, -before), shiftDay(y, day, after)];
+    function easterDay(y) {   // 复活节（公历算法）
+      const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+      const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const n = h + l - 7 * m + 114;
+      return [Math.floor(n / 31), (n % 31) + 1];
+    }
+    function thanksgivingDay(y) {   // 加拿大感恩节：十月第二个星期一
+      const firstMon = 1 + ((8 - new Date(y, 9, 1).getDay()) % 7);
+      return [10, firstMon + 7];
+    }
+    // 农历节日每年的公历日期（以后的年份照着往下加）
+    const LUNAR = {
+      cny:       { 2027: [2, 6],  2028: [1, 26], 2029: [2, 13], 2030: [2, 3] },    // 正月初一
+      duanwu:    { 2027: [6, 9],  2028: [5, 28], 2029: [6, 16], 2030: [6, 5] },    // 五月初五
+      midautumn: { 2027: [9, 15], 2028: [10, 3], 2029: [9, 22], 2030: [9, 12] }    // 八月十五
+    };
     const SEASONS = [
-      { id: 'xmas', name: '圣诞', from: [12, 1], to: [12, 31], note: '圣诞限定 · 12 月 31 日之后会收起来，明年圣诞再拿出来' },
-      { id: 'cny', name: '春节', note: '春节限定 · 从除夕前一周开到元宵节，过完元宵收起来',
-        years: {   // 除夕前一周 → 元宵节
-          2027: [[1, 30], [2, 20]],   // 除夕 2/5，初一 2/6
-          2028: [[1, 19], [2, 9]],    // 除夕 1/25，初一 1/26
-          2029: [[2, 6], [2, 27]],    // 除夕 2/12，初一 2/13
-          2030: [[1, 27], [2, 17]]    // 除夕 2/2，初一 2/3
-        } }
+      { id: 'cny', name: '春节', note: '春节限定 · 从除夕前一周开到元宵节',
+        when: (y) => around(y, LUNAR.cny[y], 7, 14) },
+      { id: 'stpat', name: '圣帕特里克', note: "圣帕特里克节限定 · St. Patrick's Day，3 月 1 日到 17 日",
+        when: () => [[3, 1], [3, 17]] },
+      { id: 'easter', name: '复活节', note: '复活节限定 · 复活节前一周开到复活节后一天',
+        when: (y) => around(y, easterDay(y), 7, 1) },
+      { id: 'duanwu', name: '端午', note: '端午限定 · 端午前五天开到端午后一天',
+        when: (y) => around(y, LUNAR.duanwu[y], 5, 1) },
+      { id: 'canada', name: '加拿大日', note: '加拿大日限定 · Canada Day，6 月 25 日到 7 月 2 日',
+        when: () => [[6, 25], [7, 2]] },
+      { id: 'midautumn', name: '中秋', note: '中秋限定 · 中秋前一周开到中秋后一天',
+        when: (y) => around(y, LUNAR.midautumn[y], 7, 1) },
+      { id: 'thanks', name: '感恩节', note: '感恩节限定 · 加拿大感恩节（十月第二个星期一）前一周开到当天',
+        when: (y) => around(y, thanksgivingDay(y), 6, 0) },
+      { id: 'halloween', name: '万圣节', note: '万圣节限定 · 10 月 24 日到 31 日',
+        when: () => [[10, 24], [10, 31]] },
+      { id: 'xmas', name: '圣诞', note: '圣诞限定 · 12 月 1 日到 31 日',
+        when: () => [[12, 1], [12, 31]] }
     ];
-    function activeSeason() {
-      const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate();
-      return SEASONS.find((s) => {
-        const range = s.years ? s.years[d.getFullYear()] : [s.from, s.to];
+    function activeSeasons(date = new Date()) {
+      const md = (date.getMonth() + 1) * 100 + date.getDate();
+      return SEASONS.filter((x) => {
+        const range = x.when(date.getFullYear());
         if (!range) return false;
         const [from, to] = range;
         const a = from[0] * 100 + from[1], b = to[0] * 100 + to[1];
-        return a <= b ? md >= a && md <= b : md >= a || md <= b;   // 支持跨年，比如 12/20 – 1/5
-      }) || null;
+        return a <= b ? md >= a && md <= b : md >= a || md <= b;
+      });
     }
     // 现在窝里看得到的东西（玩具 + 正在过的节日的装饰和配饰）
     function shownItems() {
-      const season = activeSeason();
+      const on = activeSeasons().map((x) => x.id);
       return bag.toys.filter((id) => {
         const item = SHOP.find((i) => i.id === id);
-        if (item && item.season && (!season || season.id !== item.season)) return false;
+        if (item && item.season && !on.includes(item.season)) return false;
         return !bag.off.includes(id);
       });
     }
@@ -1139,6 +1398,129 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewDay(); });
     setInterval(checkNewDay, 60 * 1000);
 
+    // ---------- Edmonton 的季节和天气 ----------
+    // 季节按 Edmonton 当地月份算；天气来自 Open-Meteo（免费、不用注册），半小时更新一次，拿不到就只按季节
+    const EDMONTON = 'America/Edmonton';
+    const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=53.55&longitude=-113.49&current=temperature_2m,weather_code,is_day&timezone=America%2FEdmonton';
+    function edmontonNow() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', { timeZone: EDMONTON, month: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date());
+        const get = (t) => Number(parts.find((x) => x.type === t).value);
+        return { month: get('month'), hour: get('hour') };
+      } catch (e) {
+        const d = new Date();
+        return { month: d.getMonth() + 1, hour: d.getHours() };
+      }
+    }
+    function edmontonSeason(month) {   // Edmonton 冬天长：11–3 月冬，4–5 春，6–8 夏，9–10 秋
+      if (month >= 4 && month <= 5) return 'spring';
+      if (month >= 6 && month <= 8) return 'summer';
+      if (month >= 9 && month <= 10) return 'autumn';
+      return 'winter';
+    }
+    const SEASON_NAME = { spring: '春天', summer: '夏天', autumn: '秋天', winter: '冬天' };
+    function weatherName(code) {
+      if (code === 0) return '晴';
+      if (code === 1) return '晴间多云';
+      if (code === 2) return '多云';
+      if (code === 3) return '阴天';
+      if (code === 45 || code === 48) return '有雾';
+      if (code >= 51 && code <= 55) return '毛毛雨';
+      if (code === 56 || code === 57 || code === 66 || code === 67) return '冻雨';
+      if (code === 61 || code === 80) return '小雨';
+      if (code === 63 || code === 81) return '中雨';
+      if (code === 65 || code === 82) return '大雨';
+      if (code === 71 || code === 85) return '小雪';
+      if (code === 73) return '中雪';
+      if (code === 75 || code === 86) return '大雪';
+      if (code === 77) return '雪粒';
+      if (code >= 95) return '雷雨';
+      return '';
+    }
+    // 决定窝边飘什么：真实天气优先（下雪、下雨），其余按季节
+    function fxKind(w, season) {
+      if (w) {
+        const c = w.code;
+        if ([71, 73, 75, 77, 85, 86].includes(c)) return 'snow';
+        if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) return 'rain';
+        if (c === 3 || c === 45 || c === 48) return 'none';
+        return { spring: 'petals', summer: 'glow', autumn: 'leaves', winter: 'none' }[season];
+      }
+      return { spring: 'petals', summer: 'glow', autumn: 'leaves', winter: 'snow' }[season];
+    }
+    let fxShown = '';
+    function drawFx(kind, night) {
+      const key = kind + (night ? '-n' : '');
+      if (key === fxShown) return;   // 没变就不重画，免得动画跳一下
+      fxShown = key;
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const one = (style, inner = '', cls = 'fx') =>
+        `<span class="${cls}" style="${style}">${inner}</span>`;
+      let html = '';
+      if (kind === 'snow') {
+        for (let i = 0; i < 22; i++) {
+          const size = rand(4, 7).toFixed(1);
+          html += one(`left:${rand(0, 100).toFixed(1)}%;width:${size}px;height:${size}px;border-radius:50%;background:#B7CAD6;box-shadow:0 0 0 1px rgba(255,255,255,.7) inset;opacity:${rand(.65, .95).toFixed(2)};` +
+                      `animation-duration:${rand(7, 12).toFixed(1)}s;animation-delay:-${rand(0, 12).toFixed(1)}s;--dx:${rand(-24, 24).toFixed(0)}px`);
+        }
+      } else if (kind === 'rain') {
+        for (let i = 0; i < 20; i++) {
+          html += one(`left:${rand(0, 105).toFixed(1)}%;animation-duration:${rand(.9, 1.4).toFixed(2)}s;animation-delay:-${rand(0, 1.4).toFixed(2)}s;--dx:-26px`,
+                      `<i style="display:block;width:1.5px;height:12px;border-radius:2px;background:#B5C7D1;opacity:.75;transform:rotate(14deg)"></i>`);
+        }
+      } else if (kind === 'leaves') {
+        const cols = ['#E8A86A', '#D9776A', '#F2D57E', '#C99D74'];
+        for (let i = 0; i < 9; i++) {
+          html += one(`left:${rand(0, 100).toFixed(1)}%;animation-duration:${rand(8, 13).toFixed(1)}s;animation-delay:-${rand(0, 13).toFixed(1)}s;--dx:${rand(-50, 50).toFixed(0)}px;--rot:${rand(-260, 260).toFixed(0)}deg`,
+                      `<i style="display:block;width:7px;height:11px;border-radius:70% 0 70% 0;background:${cols[i % 4]};opacity:.85"></i>`);
+        }
+      } else if (kind === 'petals') {
+        const cols = ['#F3C6C0', '#F6DCD3', '#FBE3E8'];
+        for (let i = 0; i < 10; i++) {
+          html += one(`left:${rand(0, 100).toFixed(1)}%;animation-duration:${rand(9, 14).toFixed(1)}s;animation-delay:-${rand(0, 14).toFixed(1)}s;--dx:${rand(-40, 40).toFixed(0)}px;--rot:${rand(-200, 200).toFixed(0)}deg`,
+                      `<i style="display:block;width:8px;height:6px;border-radius:60% 60% 60% 0;background:${cols[i % 3]};opacity:.9"></i>`);
+        }
+      } else if (kind === 'glow') {   // 夏天：白天是暖暖的光点，晚上是萤火虫
+        for (let i = 0; i < (night ? 10 : 7); i++) {
+          html += one(`left:${rand(5, 95).toFixed(1)}%;bottom:${rand(8, 45).toFixed(0)}%;width:5px;height:5px;border-radius:50%;background:#F2D57E;` +
+                      `box-shadow:0 0 ${night ? 8 : 5}px ${night ? 3 : 1}px rgba(242,213,126,${night ? .8 : .5});` +
+                      `animation-duration:${rand(5, 8).toFixed(1)}s;animation-delay:-${rand(0, 8).toFixed(1)}s;--dx:${rand(-30, 30).toFixed(0)}px`, '', 'fx rise');
+        }
+      }
+      $('#weatherFx').innerHTML = html;
+    }
+    function renderWeather(w) {
+      const now = edmontonNow();
+      const season = edmontonSeason(now.month);
+      const night = w ? !w.day : (now.hour < 7 || now.hour >= 20);
+      let text = `Edmonton · ${SEASON_NAME[season]}`;
+      if (w) text += ` · ${w.temp}° ${weatherName(w.code)}`.trimEnd();
+      $('#weather').textContent = text;
+      $('#weather').hidden = false;
+      drawFx(fxKind(w, season), night);
+    }
+    async function updateWeather() {
+      let w = readJSON('edmWeather', null);
+      const fresh = (x) => x && Date.now() - x.at < 3 * 60 * 60 * 1000;   // 三小时内的都还算数
+      renderWeather(fresh(w) ? w : null);
+      if (w && Date.now() - w.at < 30 * 60 * 1000) return;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        const res = await fetch(WEATHER_URL, { signal: ctrl.signal });
+        clearTimeout(timer);
+        const c = (await res.json()).current;
+        if (c && typeof c.weather_code === 'number') {
+          w = { at: Date.now(), code: c.weather_code, temp: Math.round(c.temperature_2m) || 0, day: c.is_day === 1 };
+          writeJSON('edmWeather', w);
+          renderWeather(w);
+        }
+      } catch (e) { /* 连不上就按季节显示 */ }
+    }
+    updateWeather();
+    setInterval(updateWeather, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) updateWeather(); });
+
     // ---------- 小卖部 ----------
     const SHOP = [
       { id: 'cookie',  type: 'snack', name: '小饼干',   price: 10, msg: '咔嚓咔嚓，Lumi 吃掉了小饼干' },
@@ -1165,17 +1547,46 @@
       { id: 'hongbao', type: 'toy', season: 'cny', name: '小红包', price: 30, msg: 'Lumi 收到了压岁红包，叼到窝边藏好了' },
       { id: 'flower',  type: 'toy', season: 'cny', wear: true, name: '小绒花', price: 40, msg: '头上别了一朵小绒花，Lumi 美美的' },
       { id: 'collar',  type: 'toy', season: 'cny', wear: true, name: '铃铛项圈', price: 45, msg: '戴上红项圈，一走就叮铃叮铃' },
-      { id: 'lantern', type: 'toy', season: 'cny', name: '红灯笼', price: 80, msg: '窝两边挂起了红灯笼，过年啦' }
+      { id: 'lantern', type: 'toy', season: 'cny', name: '红灯笼', price: 80, msg: '窝两边挂起了红灯笼，过年啦' },
+      { id: 'shamcookie', type: 'snack', season: 'stpat', name: '三叶草饼干', price: 12, msg: '绿绿的三叶草饼干，Lumi 一口一个' },
+      { id: 'greenhat', type: 'toy', season: 'stpat', wear: true, name: '小绿礼帽', price: 45, msg: 'Lumi 戴上小绿礼帽，今天全身都是好运气' },
+      { id: 'rainbow',  type: 'toy', season: 'stpat', name: '彩虹金币罐', price: 80, msg: '窝后面出现了一道彩虹，尽头还有一罐金币' },
+      { id: 'carrotcake', type: 'snack', season: 'easter', name: '胡萝卜蛋糕', price: 20, msg: 'Lumi 吃掉了胡萝卜小蛋糕，奶油沾到鼻子上了' },
+      { id: 'bunnyears', type: 'toy', season: 'easter', wear: true, name: '兔耳朵', price: 45, msg: 'Lumi 戴上兔耳朵，变成一只大兔子' },
+      { id: 'eggs',     type: 'toy', season: 'easter', name: '复活节彩蛋', price: 50, msg: 'Lumi 在窝边找到了三颗彩蛋' },
+      { id: 'zongzi',   type: 'snack', season: 'duanwu', name: '狗狗小粽子', price: 15, msg: '狗狗版的小肉粽，不放糯米，Lumi 放心吃' },
+      { id: 'sachet',   type: 'toy', season: 'duanwu', wear: true, name: '五彩香包', price: 40, msg: '系上五彩绳和小香包，Lumi 平平安安' },
+      { id: 'dragonboat', type: 'toy', season: 'duanwu', name: '小龙舟', price: 70, msg: '一只小龙舟停在窝边，Lumi 想划船' },
+      { id: 'maplecookie', type: 'snack', season: 'canada', name: '枫叶饼干', price: 12, msg: '枫叶形状的饼干，Happy Canada Day' },
+      { id: 'bandana',  type: 'toy', season: 'canada', wear: true, name: '枫叶领巾', price: 40, msg: 'Lumi 系上枫叶小领巾，精神极了' },
+      { id: 'flag',     type: 'toy', season: 'canada', name: '小国旗', price: 50, msg: '窝后面插了一面小小的枫叶旗' },
+      { id: 'mooncake', type: 'snack', season: 'midautumn', name: '狗狗月饼', price: 20, msg: '狗狗月饼没有糖，Lumi 吃得很满足' },
+      { id: 'rabbitlamp', type: 'toy', season: 'midautumn', name: '兔子灯', price: 55, msg: '一盏兔子灯放在窝边，暖暖地亮着' },
+      { id: 'moon',     type: 'toy', season: 'midautumn', name: '一轮满月', price: 70, msg: '窝的上方升起了圆圆的月亮' },
+      { id: 'pumpkinpie', type: 'snack', season: 'thanks', name: '南瓜派', price: 20, msg: 'Lumi 吃了一小块南瓜派，谢谢你一直照顾她' },
+      { id: 'gourds',   type: 'toy', season: 'thanks', name: '丰收小南瓜', price: 45, msg: '窝边摆上了两个小南瓜' },
+      { id: 'leafgarland', type: 'toy', season: 'thanks', name: '秋叶花环', price: 60, msg: '窝边挂上了一圈秋天的叶子' },
+      { id: 'pumpkincookie', type: 'snack', season: 'halloween', name: '南瓜饼干', price: 12, msg: '不给糖就捣蛋！Lumi 先吃掉了南瓜饼干' },
+      { id: 'ghost',    type: 'toy', season: 'halloween', name: '小幽灵玩偶', price: 40, msg: '一只软软的小幽灵飘在窝边，一点都不吓人' },
+      { id: 'witchhat', type: 'toy', season: 'halloween', wear: true, name: '小巫师帽', price: 50, msg: 'Lumi 戴上小巫师帽，要施一个开心魔法' },
+      { id: 'jacklantern', type: 'toy', season: 'halloween', name: '南瓜灯', price: 60, msg: '南瓜灯亮起来了，笑眯眯的' }
     ];
     let shopTab = 'snack';
 
     function renderShop() {
-      const season = activeSeason();
-      const seasonTab = $('#seasonTab');
-      seasonTab.hidden = !season;
-      if (season) { seasonTab.dataset.tab = season.id; seasonTab.textContent = season.name; }
-      if (!['snack', 'toy', season && season.id].includes(shopTab)) shopTab = 'snack';
-      $('#seasonNote').hidden = !(season && shopTab === season.id);
+      const seasons = activeSeasons();
+      const list = $('[role=tablist]');
+      list.querySelectorAll('.season-tab').forEach((b) => b.remove());
+      seasons.forEach((x) => {
+        const b = document.createElement('button');
+        b.className = 'tab season-tab px-4 py-1.5 rounded-full transition-colors duration-300 whitespace-nowrap';
+        b.dataset.tab = x.id;
+        b.textContent = x.name;
+        list.appendChild(b);
+      });
+      if (!['snack', 'toy', ...seasons.map((x) => x.id)].includes(shopTab)) shopTab = 'snack';
+      const season = seasons.find((x) => x.id === shopTab);
+      $('#seasonNote').hidden = !season;
       if (season) $('#seasonNote').textContent = season.note;
 
       $$('.tab').forEach((t) => {
@@ -1187,7 +1598,7 @@
         t.setAttribute('aria-selected', on);
       });
 
-      const inTab = (i) => (season && shopTab === season.id) ? i.season === season.id : (!i.season && i.type === shopTab);
+      const inTab = (i) => season ? i.season === season.id : (!i.season && i.type === shopTab);
       $('#shopGrid').innerHTML = SHOP.filter(inTab).sort((a, b) => a.price - b.price).map((item) => {
         const owned = item.type === 'toy' && bag.toys.includes(item.id);
         const lack = Math.max(0, item.price - points);
@@ -1241,7 +1652,10 @@
       setTimeout(() => el.remove(), 1200);
     }
 
-    $$('.tab').forEach((t) => t.addEventListener('click', () => { shopTab = t.dataset.tab; renderShop(); }));
+    $('[role=tablist]').addEventListener('click', (e) => {
+      const t = e.target.closest('.tab');
+      if (t) { shopTab = t.dataset.tab; renderShop(); }
+    });
 
     $('#shopGrid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-item]');
@@ -1415,9 +1829,9 @@
       const root = document.documentElement;
       if (root.classList.contains('skip-splash')) { splash.remove(); return; }
 
-      const worn = shownItems();
-      $('#splashLumi').innerHTML = lumiFront({ scarf: worn.includes('scarf'), antlers: worn.includes('antlers'),
-                                               collar: worn.includes('collar'), flower: worn.includes('flower') });
+      const worn = {};
+      shownItems().forEach((t) => { worn[t] = true; });
+      $('#splashLumi').innerHTML = lumiFront(worn);
 
       const btn = $('#enterBtn');
       setTimeout(() => btn.focus({ preventScroll: true }), 1200);
